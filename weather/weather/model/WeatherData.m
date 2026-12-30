@@ -118,6 +118,18 @@ static NSString *condition(NSNumber *code) {
     return age < 0 || age >= ZSRObservationLifetime;
 }
 
++ (NSString *)rejectionForWeather:(MyData *)weather previous:(MyData *)previous now:(NSDate *)now {
+    if ([WeatherData isObservationStale:weather.time now:now]) return @"天气数据未更新";
+    // A future-dated cache must not block recovery after a clock correction.
+    if (!previous || [previous.time compare:now] == NSOrderedDescending) return nil;
+    if ([weather.time compare:previous.time] == NSOrderedAscending) return @"天气数据未更新";
+    // Compare the remaining forecast, not the number of days/hours originally downloaded.
+    if ([weather.forecast.lastObject.day compare:previous.forecast.lastObject.day] == NSOrderedAscending ||
+        [WeatherData hoursForData:weather now:now].count < [WeatherData hoursForData:previous now:now].count)
+        return @"天气数据不完整，请重试";
+    return nil;
+}
+
 + (NSString *)summaryForData:(MyData *)data lastSuccess:(NSDate *)lastSuccess now:(NSDate *)now {
     if (!data.time) return @"暂无天气";
     BOOL expired = [self isObservationStale:data.time now:now];

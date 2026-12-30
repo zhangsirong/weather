@@ -7,6 +7,7 @@
 #import "MyData.h"
 #import "ZSRHttpTool.h"
 #import "WeatherData.h"
+#import "weather-Swift.h"
 
 static NSString *const savedCities = @"weather.areaIDs";
 static NSString *const selectedCity = @"weather.selectedID";
@@ -42,6 +43,7 @@ static NSString *const selectedCity = @"weather.selectedID";
         [self appendPage:area];
     }
     if (self.pageViews.count) [self activatePage:index];
+    else [WidgetSync clearSelection];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(pageUpdated:)
                                               name:ZSRPageViewDidUpdateNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(willResignActive:)
@@ -109,7 +111,12 @@ static NSString *const selectedCity = @"weather.selectedID";
 }
 
 - (void)pageUpdated:(NSNotification *)note {
-    if (note.object != self.visiblePage) return;
+    ZSRPageView *changed = note.object;
+    if (self.pageControl.currentPage < self.pageViews.count &&
+        self.pageViews[self.pageControl.currentPage] == changed && changed.lastSuccess) {
+        [WidgetSync publishArea:changed.area cacheURL:[ZSRHttpTool cacheURL:changed.area]];
+    }
+    if (changed != self.visiblePage) return;
     // A completion can arrive just before the run loop delivers the other
     // service's timer. Let that deadline fire before recalculating both.
     if (self.refreshTimer.valid && self.refreshTimer.fireDate.timeIntervalSinceNow <= 0) return;
@@ -172,6 +179,13 @@ static NSString *const selectedCity = @"weather.selectedID";
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"数据来源与隐私"
         message:@"天气来自 Open-Meteo，已转译并取整。空气质量由 Open-Meteo 提供，采用 CAMS 数据（中国为全球模式，欧洲为 CAMS ENSEMBLE）。美标 AQI 为模型估算。生活指数由本机估算。城市坐标主要来自 GeoNames。\n\n收藏保存在设备上。定位仅用于本机推荐，天气和空气查询发送所选城市的参考坐标。Open-Meteo 可收到 IP 地址和请求网址，日志可能包含城市坐标，保留 90 天。"
         preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"如何添加小组件" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        UIAlertController *help = [UIAlertController alertControllerWithTitle:@"桌面和锁屏小组件"
+            message:@"长按主屏幕空白处，选择添加小组件，搜索「小猪天气」。\n\n在 iOS 16 及以上，长按锁屏并选择「自定」，轻点日期或时钟下方的区域添加。\n\n小组件跟随 App 当前城市。iOS 安排后台刷新，仅向 Open-Meteo 发送城市参考坐标查询天气，无需定位。时间均为北京时间。锁屏可能显示城市名，轻点组件可打开 App 更新天气。"
+            preferredStyle:UIAlertControllerStyleAlert];
+        [help addAction:[UIAlertAction actionWithTitle:@"关闭" style:UIAlertActionStyleCancel handler:nil]];
+        [self presentViewController:help animated:YES completion:nil];
+    }]];
     NSArray *links = @[@[@"小猪天气隐私政策", @"https://my.feishu.cn/docx/FoeEdO2NvoF5KoxSI7scVzFDnZd"],
                        @[@"技术支持", @"https://my.feishu.cn/docx/Idaud1wSEoZL0NxtrrtctUvunxd"],
                        @[@"Open-Meteo", @"https://open-meteo.com/"],
@@ -247,6 +261,7 @@ static NSString *const selectedCity = @"weather.selectedID";
     ZSRPageView *page = self.pageViews[index];
     [NSUserDefaults.standardUserDefaults setObject:self.cityIDs forKey:savedCities];
     [NSUserDefaults.standardUserDefaults setObject:page.area.areaid forKey:selectedCity];
+    [WidgetSync publishArea:page.area cacheURL:[ZSRHttpTool cacheURL:page.area]];
     [page refreshIfNeeded];
     [self scheduleTimers];
 }

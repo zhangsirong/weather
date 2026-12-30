@@ -1,0 +1,5 @@
+#import "../weather/model/MyData.h"
+#import "../weather/model/ForecastPart.h"
+#import "../weather/model/WeatherData.h"
+#import "../weather/model/ZSRLifeIndex.h"
+#import "../weather/model/ZSRArea.h"

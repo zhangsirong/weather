@@ -28,6 +28,24 @@
     [(forward ? right : left) pressForDuration:0.06 thenDragToCoordinate:forward ? left : right];
 }
 
+- (void)testWidgetHelp {
+    self.continueAfterFailure = NO;
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.zhang.myweather.Repair"];
+    app.launchArguments = @[@"-weather.areaIDs", @"(101280601)", @"-weather.selectedID", @"101280601"];
+    [app launch];
+    XCUIElement *sources = app.buttons[@"数据 · Open-Meteo"];
+    XCTAssertTrue([sources waitForExistenceWithTimeout:8]);
+    [sources tap];
+    [app.alerts.buttons[@"如何添加小组件"] tap];
+    XCUIElement *help = app.alerts[@"桌面和锁屏小组件"];
+    XCTAssertTrue([help waitForExistenceWithTimeout:5]);
+    XCTAssertTrue([help.staticTexts matchingPredicate:[NSPredicate predicateWithFormat:
+        @"label CONTAINS '无需定位' AND label CONTAINS '北京时间'"]].count > 0);
+    [self saveScreen:@"WidgetHelp"];
+    [help.buttons[@"关闭"] tap];
+    XCTAssertTrue([self waitUntilGone:help]);
+}
+
 - (void)testHourlyAirDaylightAndLife {
     self.continueAfterFailure = NO;
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.zhang.myweather.Repair"];

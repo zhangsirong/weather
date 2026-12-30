@@ -61,6 +61,23 @@
 		E6E0C47D1D1D112100888F44 /* area.plist in Resources */ = {isa = PBXBuildFile; fileRef = E6E0C47C1D1D112100888F44 /* area.plist */; };
 		B01A9F000000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B01A9E000000000000000001 /* PrivacyInfo.xcprivacy */; };
 		B01A9F000000000000000000 /* Coordinates.json in Resources */ = {isa = PBXBuildFile; fileRef = B01A9E000000000000000000 /* Coordinates.json */; };
+		C140000000000000000000C8 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000064 /* WidgetStore.swift */; };
+		C140000000000000000000C9 /* WidgetSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000065 /* WidgetSync.swift */; };
+		C140000000000000000000CA /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000064 /* WidgetStore.swift */; };
+		C140000000000000000000CB /* WidgetForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000066 /* WidgetForecast.swift */; };
+		C140000000000000000000CC /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000067 /* WidgetViews.swift */; };
+		C140000000000000000000CD /* WidgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1400000000000000000006C /* WidgetTests.swift */; };
+		C140000000000000000000CE /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000064 /* WidgetStore.swift */; };
+		C140000000000000000000CF /* WidgetForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000066 /* WidgetForecast.swift */; };
+		C140000000000000000000D0 /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000067 /* WidgetViews.swift */; };
+		C140000000000000000000D1 /* PigWeatherWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000068 /* PigWeatherWidget.swift */; };
+		C140000000000000000000D2 /* ForecastPart.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB6D1D26820400C02E6E /* ForecastPart.m */; };
+		C140000000000000000000D3 /* MyData.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB6F1D26820400C02E6E /* MyData.m */; };
+		C140000000000000000000D4 /* WeatherData.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB711D26820400C02E6E /* WeatherData.m */; };
+		C140000000000000000000D5 /* ZSRArea.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB751D26820400C02E6E /* ZSRArea.m */; };
+		C140000000000000000000D6 /* ZSRLifeIndex.m in Sources */ = {isa = PBXBuildFile; fileRef = A11200F00000000000000101 /* ZSRLifeIndex.m */; };
+		C140000000000000000000D7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B01A9E000000000000000001 /* PrivacyInfo.xcprivacy */; };
+		C1400000000000000000000B /* WeatherWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = C14000000000000000000001 /* WeatherWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -78,7 +95,26 @@
 			remoteGlobalIDString = E607A98D1D1BE27E005713DC;
 			remoteInfo = weather;
 		};
+		C14000000000000000000004 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E607A9861D1BE27E005713DC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C14000000000000000000002;
+			remoteInfo = WeatherWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C14000000000000000000003 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (C1400000000000000000000B /* WeatherWidgets.appex in Embed App Extensions */, );
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		1F11DA401D9FBD36002DEBD7 /* en */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = en; path = weather/en.lproj/Storyboard.storyboard; sourceTree = "<group>"; };
@@ -166,6 +202,16 @@
 		E6E0C47C1D1D112100888F44 /* area.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = area.plist; sourceTree = "<group>"; };
 		B01A9E000000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		B01A9E000000000000000000 /* Coordinates.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = Coordinates.json; sourceTree = "<group>"; };
+		C14000000000000000000064 /* WidgetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStore.swift; sourceTree = "<group>"; };
+		C14000000000000000000065 /* WidgetSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSync.swift; sourceTree = "<group>"; };
+		C14000000000000000000066 /* WidgetForecast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetForecast.swift; sourceTree = "<group>"; };
+		C14000000000000000000067 /* WidgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetViews.swift; sourceTree = "<group>"; };
+		C14000000000000000000068 /* PigWeatherWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PigWeatherWidget.swift; sourceTree = "<group>"; };
+		C14000000000000000000069 /* WeatherBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WeatherBridge.h; sourceTree = "<group>"; };
+		C1400000000000000000006A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C1400000000000000000006B /* Weather.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Weather.entitlements; sourceTree = "<group>"; };
+		C1400000000000000000006C /* WidgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetTests.swift; sourceTree = "<group>"; };
+		C14000000000000000000001 /* WeatherWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WeatherWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -190,6 +236,12 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C14000000000000000000009 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -205,6 +257,7 @@
 			children = (
 				1F11DA3F1D9FBD36002DEBD7 /* Storyboard.storyboard */,
 				E607A9901D1BE27E005713DC /* weather */,
+				C14000000000000000000007 /* WeatherWidgets */,
 				E607A9AA1D1BE27E005713DC /* weatherTests */,
 				E607A9B51D1BE27E005713DC /* weatherUITests */,
 				E607A98F1D1BE27E005713DC /* Products */,
@@ -216,6 +269,7 @@
 			isa = PBXGroup;
 			children = (
 				E607A98E1D1BE27E005713DC /* weather.app */,
+				C14000000000000000000001 /* WeatherWidgets.appex */,
 				E607A9A71D1BE27E005713DC /* weatherTests.xctest */,
 				E607A9B21D1BE27E005713DC /* weatherUITests.xctest */,
 			);
@@ -258,6 +312,7 @@
 				A11200F00000000000000401 /* AirQualityTests.m */,
 				A11200F00000000000000501 /* LifeIndexTests.m */,
 				E607A9AB1D1BE27E005713DC /* weatherTests.m */,
+				C1400000000000000000006C /* WidgetTests.swift */,
 				E607A9AD1D1BE27E005713DC /* Info.plist */,
 			);
 			path = weatherTests;
@@ -371,6 +426,21 @@
 			path = tick_weather;
 			sourceTree = "<group>";
 		};
+		C14000000000000000000007 /* WeatherWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				C14000000000000000000064 /* WidgetStore.swift */,
+				C14000000000000000000065 /* WidgetSync.swift */,
+				C14000000000000000000066 /* WidgetForecast.swift */,
+				C14000000000000000000067 /* WidgetViews.swift */,
+				C14000000000000000000068 /* PigWeatherWidget.swift */,
+				C14000000000000000000069 /* WeatherBridge.h */,
+				C1400000000000000000006A /* Info.plist */,
+				C1400000000000000000006B /* Weather.entitlements */,
+			);
+			path = WeatherWidgets;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -381,10 +451,12 @@
 				E607A98A1D1BE27E005713DC /* Sources */,
 				E607A98B1D1BE27E005713DC /* Frameworks */,
 				E607A98C1D1BE27E005713DC /* Resources */,
+				C14000000000000000000003 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				C14000000000000000000005 /* PBXTargetDependency */,
 			);
 			name = weather;
 			productName = weather;
@@ -427,6 +499,21 @@
 			productReference = E607A9B21D1BE27E005713DC /* weatherUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		C14000000000000000000002 /* WeatherWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C14000000000000000000006 /* Build configuration list for PBXNativeTarget "WeatherWidgets" */;
+			buildPhases = (
+				C14000000000000000000008 /* Sources */,
+				C14000000000000000000009 /* Frameworks */,
+				C1400000000000000000000A /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = WeatherWidgets;
+			productName = WeatherWidgets;
+			productReference = C14000000000000000000001 /* WeatherWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -436,10 +523,17 @@
 				LastUpgradeCheck = 0730;
 				ORGANIZATIONNAME = hp;
 				TargetAttributes = {
+					C14000000000000000000002 = {
+						CreatedOnToolsVersion = 27.3;
+						DevelopmentTeam = EC87CRQ8DS;
+						ProvisioningStyle = Automatic;
+						SystemCapabilities = {com.apple.ApplicationGroups.iOS = {enabled = 1; }; };
+					};
 					E607A98D1D1BE27E005713DC = {
 						CreatedOnToolsVersion = 7.3.1;
 						DevelopmentTeam = EC87CRQ8DS;
 						ProvisioningStyle = Automatic;
+						SystemCapabilities = {com.apple.ApplicationGroups.iOS = {enabled = 1; }; };
 					};
 					E607A9A61D1BE27E005713DC = {
 						CreatedOnToolsVersion = 7.3.1;
@@ -466,6 +560,7 @@
 			projectRoot = "";
 			targets = (
 				E607A98D1D1BE27E005713DC /* weather */,
+				C14000000000000000000002 /* WeatherWidgets */,
 				E607A9A61D1BE27E005713DC /* weatherTests */,
 				E607A9B11D1BE27E005713DC /* weatherUITests */,
 			);
@@ -522,6 +617,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C1400000000000000000000A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C140000000000000000000D7 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -539,6 +642,8 @@
 				A11200F00000000000000303 /* ZSRHourlyView.m in Sources */,
 				E68EBB961D26820400C02E6E /* ZSRPageView.m in Sources */,
 				E607A9961D1BE27E005713DC /* AppDelegate.m in Sources */,
+				C140000000000000000000C8 /* WidgetStore.swift in Sources */,
+				C140000000000000000000C9 /* WidgetSync.swift in Sources */,
 				E68EBB8A1D26820400C02E6E /* ZSRMainViewController.m in Sources */,
 				E68EBB8D1D26820400C02E6E /* MyData.m in Sources */,
 				E68EBB941D26820400C02E6E /* ZSRTadayManage.m in Sources */,
@@ -561,6 +666,10 @@
 				A11200F00000000000000403 /* AirQualityTests.m in Sources */,
 				A11200F00000000000000503 /* LifeIndexTests.m in Sources */,
 				E607A9AC1D1BE27E005713DC /* weatherTests.m in Sources */,
+				C140000000000000000000CA /* WidgetStore.swift in Sources */,
+				C140000000000000000000CB /* WidgetForecast.swift in Sources */,
+				C140000000000000000000CC /* WidgetViews.swift in Sources */,
+				C140000000000000000000CD /* WidgetTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -569,6 +678,22 @@
 			buildActionMask = 2147483647;
 			files = (
 				E607A9B71D1BE27E005713DC /* weatherUITests.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C14000000000000000000008 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C140000000000000000000CE /* WidgetStore.swift in Sources */,
+				C140000000000000000000CF /* WidgetForecast.swift in Sources */,
+				C140000000000000000000D0 /* WidgetViews.swift in Sources */,
+				C140000000000000000000D1 /* PigWeatherWidget.swift in Sources */,
+				C140000000000000000000D2 /* ForecastPart.m in Sources */,
+				C140000000000000000000D3 /* MyData.m in Sources */,
+				C140000000000000000000D4 /* WeatherData.m in Sources */,
+				C140000000000000000000D5 /* ZSRArea.m in Sources */,
+				C140000000000000000000D6 /* ZSRLifeIndex.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -585,6 +710,7 @@
 			target = E607A98D1D1BE27E005713DC /* weather */;
 			targetProxy = E607A9B31D1BE27E005713DC /* PBXContainerItemProxy */;
 		};
+		C14000000000000000000005 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = C14000000000000000000002 /* WeatherWidgets */; targetProxy = C14000000000000000000004 /* PBXContainerItemProxy */; };
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
@@ -693,10 +819,14 @@
 				INFOPLIST_FILE = weather/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				CODE_SIGN_ENTITLEMENTS = WeatherWidgets/Weather.entitlements;
+				WEATHER_GROUP = group.com.zhang.myweather.Repair;
+				SWIFT_OBJC_BRIDGING_HEADER = WeatherWidgets/WeatherBridge.h;
+				SWIFT_VERSION = 5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather.Repair;
 				APP_DISPLAY_NAME = "小猪天气·测试";
-				MARKETING_VERSION = 1.3.0;
-				CURRENT_PROJECT_VERSION = 1.3.0.01;
+				MARKETING_VERSION = 1.4.0;
+				CURRENT_PROJECT_VERSION = 1.4.0.01;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -711,10 +841,14 @@
 				INFOPLIST_FILE = weather/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				CODE_SIGN_ENTITLEMENTS = WeatherWidgets/Weather.entitlements;
+				WEATHER_GROUP = group.com.zhang.myweather;
+				SWIFT_OBJC_BRIDGING_HEADER = WeatherWidgets/WeatherBridge.h;
+				SWIFT_VERSION = 5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather;
 				APP_DISPLAY_NAME = "小猪天气";
-				MARKETING_VERSION = 1.3.0;
-				CURRENT_PROJECT_VERSION = 1.3.0.01;
+				MARKETING_VERSION = 1.4.0;
+				CURRENT_PROJECT_VERSION = 1.4.0.01;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -725,6 +859,8 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/weather/**";
+				SWIFT_OBJC_BRIDGING_HEADER = WeatherWidgets/WeatherBridge.h;
+				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = weatherTests/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
@@ -739,6 +875,8 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/weather/**";
+				SWIFT_OBJC_BRIDGING_HEADER = WeatherWidgets/WeatherBridge.h;
+				SWIFT_VERSION = 5.0;
 				INFOPLIST_FILE = weatherTests/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
@@ -769,6 +907,50 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.weatherUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_TARGET_NAME = weather;
+			};
+			name = Release;
+		};
+		C1400000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = WeatherWidgets/Weather.entitlements;
+				WEATHER_GROUP = group.com.zhang.myweather.Repair;
+				SWIFT_OBJC_BRIDGING_HEADER = WeatherWidgets/WeatherBridge.h;
+				SWIFT_VERSION = 5.0;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1.4.0.01;
+				DEVELOPMENT_TEAM = EC87CRQ8DS;
+				INFOPLIST_FILE = WeatherWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather.Repair.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C1400000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = WeatherWidgets/Weather.entitlements;
+				WEATHER_GROUP = group.com.zhang.myweather;
+				SWIFT_OBJC_BRIDGING_HEADER = WeatherWidgets/WeatherBridge.h;
+				SWIFT_VERSION = 5.0;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1.4.0.01;
+				DEVELOPMENT_TEAM = EC87CRQ8DS;
+				INFOPLIST_FILE = WeatherWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 1.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -807,6 +989,15 @@
 			buildConfigurations = (
 				E607A9C21D1BE27E005713DC /* Debug */,
 				E607A9C31D1BE27E005713DC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C14000000000000000000006 /* Build configuration list for PBXNativeTarget "WeatherWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C1400000000000000000000C /* Debug */,
+				C1400000000000000000000D /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
