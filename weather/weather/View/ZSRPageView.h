@@ -11,5 +11,7 @@ FOUNDATION_EXPORT NSNotificationName const ZSRPageViewDidUpdateNotification;
 - (instancetype)initWithArea:(ZSRArea *)area;
 - (void)refreshIfNeeded;
 - (void)refreshOnActivation;
+- (NSDate *)nextRefreshAfter:(NSDate *)now;
+- (void)updateDaylightAt:(NSDate *)now;
 - (void)cancel;
 @end

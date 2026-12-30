@@ -4,6 +4,7 @@
 #import "WeatherData.h"
 #import "ForecastPart.h"
 #import "MyData.h"
+#import "ZSRPageView.h"
 
 // Exercise request, parsing, disk cache and retry without changing system networking.
 static NSData *responseBody;
@@ -30,6 +31,10 @@ static BOOL offline;
 @interface TestWeatherClient : ZSRHttpTool
 @end
 @implementation TestWeatherClient
++ (NSDate *)now {
+    // Fixed just after the sample observation, independent of the device clock.
+    return [NSDate dateWithTimeIntervalSince1970:1798599600 + 300];
+}
 + (NSURLSession *)session {
     NSURLSessionConfiguration *config = NSURLSessionConfiguration.ephemeralSessionConfiguration;
     config.protocolClasses = @[WeatherProtocol.class];
@@ -196,6 +201,38 @@ static BOOL offline;
 @end
 
 @implementation WeatherRolloverTests
+- (void)testVisiblePageDoesNotSkipRefreshAfterTheHour {
+    NSISO8601DateFormatter *iso = [NSISO8601DateFormatter new];
+    NSDate *loaded = [iso dateFromString:@"2026-12-31T05:55:00Z"];
+    NSDate *hour = [iso dateFromString:@"2026-12-31T06:00:00Z"];
+    ZSRArea *area = [ZSRArea areaWithDict:@{@"areaid":NSUUID.UUID.UUIDString, @"namecn":@"测试"}];
+    ZSRPageView *page = [[ZSRPageView alloc] initWithArea:area];
+    [page setValue:loaded forKey:@"lastSuccess"];
+    XCTAssertEqualObjects([page nextRefreshAfter:loaded], hour);
+    XCTAssertEqualObjects([page nextRefreshAfter:hour], [loaded dateByAddingTimeInterval:600]);
+    NSDate *airLoaded = [hour dateByAddingTimeInterval:-360];
+    [page setValue:airLoaded forKey:@"airSuccess"];
+    XCTAssertEqualObjects([page nextRefreshAfter:hour], [airLoaded dateByAddingTimeInterval:600]);
+    [page setValue:nil forKey:@"airSuccess"];
+    [page setValue:nil forKey:@"lastSuccess"];
+    [page setValue:hour forKey:@"lastAttempt"];
+    XCTAssertEqualObjects([page nextRefreshAfter:hour], [hour dateByAddingTimeInterval:600]);
+    [page updateDaylightAt:hour];
+    XCTAssertNil([page valueForKey:@"request"]);
+    XCTAssertNil([page valueForKey:@"airRequest"]);
+}
+
+- (void)testStaleObservationIsMarkedEvenAfterRecentRefresh {
+    NSDate *now = [[NSISO8601DateFormatter new] dateFromString:@"2026-12-31T05:55:00Z"];
+    MyData *data = [MyData new];
+    data.wendu = @"18";
+    data.time = [now dateByAddingTimeInterval:-7200];
+    XCTAssertTrue([[WeatherData summaryForData:data lastSuccess:now now:now] containsString:@"缓存已过期"]);
+    XCTAssertFalse([WeatherData isObservationStale:[now dateByAddingTimeInterval:-7199] now:now]);
+    XCTAssertTrue([WeatherData isObservationStale:[now dateByAddingTimeInterval:1] now:now]);
+    XCTAssertTrue([WeatherData isObservationStale:nil now:now]);
+}
+
 - (void)testBeijingMidnightChangesTodayBeforeAnOfflineRefreshFinishes {
     NSISO8601DateFormatter *iso = [NSISO8601DateFormatter new];
     NSDate *before = [iso dateFromString:@"2026-12-31T15:59:59Z"];
@@ -277,23 +314,36 @@ static BOOL offline;
         XCTAssertTrue([[query[@"hourly"] componentsSeparatedByString:@","] containsObject:key]);
 }
 
+- (void)testHourlyUsesEndOfPeriodAtAndBetweenWholeHours {
+    MyData *data = [WeatherData parse:self.forecast city:@"测试"];
+    // The 22:00 sample's 0% belongs to 21–22. At 22:00 and 22:53 use 23:00's 54%.
+    for (NSDate *now in @[data.time, [data.time dateByAddingTimeInterval:53 * 60]]) {
+        NSArray<ZSRHourlyForecast *> *hours = [WeatherData hoursForData:data now:now];
+        XCTAssertEqual(hours.count, 24u);
+        XCTAssertEqualObjects(hours.firstObject.time, [data.time dateByAddingTimeInterval:3600]);
+        XCTAssertEqualObjects(hours.lastObject.time, [data.time dateByAddingTimeInterval:24 * 3600]);
+        XCTAssertEqualObjects(hours.firstObject.temperature, @"-3");
+        XCTAssertTrue(hours.firstObject.night);
+        XCTAssertEqualObjects(hours.firstObject.conditions, @"小雪");
+        XCTAssertEqualObjects(hours.firstObject.rainProbability, @54);
+    }
+}
+
 - (void)testHourlyWindowRollsForwardAtBeijingMidnight {
     MyData *data = [WeatherData parse:self.forecast city:@"测试"];
     NSDate *midnight = [NSDate dateWithTimeIntervalSince1970:1798646400];
     NSArray<ZSRHourlyForecast *> *hours = [WeatherData hoursForData:data now:[midnight dateByAddingTimeInterval:-1]];
     XCTAssertEqual(hours.count, 24u);
-    XCTAssertEqualObjects(hours.firstObject.time, [midnight dateByAddingTimeInterval:-3600]);
-    XCTAssertEqualObjects(hours.lastObject.time, [midnight dateByAddingTimeInterval:22 * 3600]);
-    XCTAssertEqualObjects(hours.firstObject.temperature, @"-3");
-    XCTAssertTrue(hours.firstObject.night);
-    XCTAssertEqualObjects(hours.firstObject.conditions, @"小雪");
-    XCTAssertEqualObjects(hours.firstObject.rainProbability, @54);
-    hours = [WeatherData hoursForData:data now:midnight];
-    XCTAssertEqual(hours.count, 24u);
     XCTAssertEqualObjects(hours.firstObject.time, midnight);
     XCTAssertNil(hours.firstObject.rainProbability);
     XCTAssertEqualObjects(hours.lastObject.time, [midnight dateByAddingTimeInterval:23 * 3600]);
-    XCTAssertEqual([WeatherData hoursForData:data now:[midnight dateByAddingTimeInterval:48 * 3600]].count, 0u);
+    hours = [WeatherData hoursForData:data now:midnight];
+    XCTAssertEqual(hours.count, 24u);
+    XCTAssertEqualObjects(hours.firstObject.time, [midnight dateByAddingTimeInterval:3600]);
+    XCTAssertEqualObjects(hours.lastObject.time, [midnight dateByAddingTimeInterval:24 * 3600]);
+    NSDate *last = data.hours.lastObject.time;
+    XCTAssertEqual([WeatherData hoursForData:data now:[last dateByAddingTimeInterval:-1]].count, 1u);
+    XCTAssertEqual([WeatherData hoursForData:data now:last].count, 0u);
 }
 
 - (void)testSolarEventsUseTheSelectedDayAndPreserveNumericValues {
@@ -322,15 +372,16 @@ static BOOL offline;
     times[3] = @(1798646400 + 1);
     hourly[@"temperature_2m"][4] = @YES;
     hourly[@"weather_code"][5] = NSNull.null;
-    hourly[@"precipitation_probability"] = @[@101];
+    hourly[@"precipitation_probability"] = @[@54, @54, @54, @54, @54, @54, @101, @0];
     json[@"hourly"] = hourly;
     MyData *data = [WeatherData parse:json city:@"测试"];
     NSArray<ZSRHourlyForecast *> *hours = [WeatherData hoursForData:data now:data.time];
     XCTAssertEqual(hours.count, 19u);
     XCTAssertNil(hours.firstObject.rainProbability);
-    XCTAssertEqualObjects(hours[1].time, [data.time dateByAddingTimeInterval:6 * 3600]);
-    XCTAssertEqualObjects(hours[1].temperature, @"2");
-    XCTAssertEqualObjects(hours.lastObject.time, [data.time dateByAddingTimeInterval:23 * 3600]);
+    XCTAssertEqualObjects(hours.firstObject.time, [data.time dateByAddingTimeInterval:6 * 3600]);
+    XCTAssertEqualObjects(hours.firstObject.temperature, @"2");
+    XCTAssertEqualObjects(hours[1].rainProbability, @0);
+    XCTAssertEqualObjects(hours.lastObject.time, [data.time dateByAddingTimeInterval:24 * 3600]);
 }
 
 - (void)testLegacyAndCorruptedExtrasDoNotDiscardDailyWeather {
@@ -362,5 +413,99 @@ static BOOL offline;
             XCTAssertNil(day.rain);
         }
     }
+}
+@end
+
+@interface WeatherProtectionTests : XCTestCase
+@end
+
+@implementation WeatherProtectionTests
+- (ZSRArea *)temporaryArea {
+    ZSRArea *area = [ZSRArea areaWithDict:@{@"namecn":@"测试", @"areaid":NSUUID.UUID.UUIDString}];
+    [self addTeardownBlock:^{ [ZSRHttpTool removeCacheForArea:area]; }];
+    return area;
+}
+
+- (NSMutableDictionary *)forecastAtAge:(NSInteger)seconds temperature:(NSNumber *)temperature days:(NSInteger)count {
+    NSMutableArray *days = [NSMutableArray array], *codes = [NSMutableArray array];
+    NSMutableArray *lows = [NSMutableArray array], *highs = [NSMutableArray array];
+    for (NSInteger i = 0; i < count; i++) {
+        [days addObject:@(1798560000 + i * 86400)];
+        [codes addObject:@1];
+        [lows addObject:@10];
+        [highs addObject:@28];
+    }
+    return [@{@"current":@{@"time":@(TestWeatherClient.now.timeIntervalSince1970 - seconds),
+                            @"temperature_2m":temperature, @"weather_code":@1},
+              @"daily":@{@"time":days, @"temperature_2m_max":highs, @"temperature_2m_min":lows,
+                          @"weather_code":codes, @"sunrise":@[NSNull.null], @"sunset":@[NSNull.null]},
+              @"hourly":@{@"time":@[@1798603200], @"temperature_2m":@[@24], @"weather_code":@[@1]}} mutableCopy];
+}
+
+- (void)fetch:(NSDictionary *)payload area:(ZSRArea *)area expected:(NSString *)temperature {
+    offline = NO;
+    responseBody = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
+    XCTestExpectation *done = [self expectationWithDescription:@"Weather response"];
+    [TestWeatherClient requestArea:area completion:^(MyData *data, NSString *message) {
+        XCTAssertEqualObjects(data.wendu, temperature);
+        XCTAssertEqual(data == nil, message.length > 0);
+        [done fulfill];
+    }];
+    [self waitForExpectationsWithTimeout:3 handler:nil];
+}
+
+- (void)testRejectsClockSkewRollbackAndTruncationWithoutLosingCache {
+    ZSRArea *city = self.temporaryArea, *other = self.temporaryArea;
+    [self fetch:[self forecastAtAge:7200 temperature:@12 days:7] area:city expected:nil];
+    [self fetch:[self forecastAtAge:-60 temperature:@12 days:7] area:city expected:nil];
+    XCTAssertNil([ZSRHttpTool cachedWeatherForArea:city]);
+    [self fetch:[self forecastAtAge:900 temperature:@22 days:7] area:city expected:@"22"];
+    [self fetch:[self forecastAtAge:1800 temperature:@12 days:7] area:other expected:@"12"];
+    [self fetch:[self forecastAtAge:1800 temperature:@12 days:7] area:city expected:nil];
+    [self fetch:[self forecastAtAge:0 temperature:@999 days:7] area:city expected:nil];
+    [self fetch:[self forecastAtAge:0 temperature:@12 days:1] area:city expected:nil];
+    NSMutableDictionary *partial = [self forecastAtAge:0 temperature:@12 days:7];
+    [partial removeObjectForKey:@"hourly"];
+    [self fetch:partial area:city expected:nil];
+    MyData *good = [ZSRHttpTool cachedWeatherForArea:city];
+    XCTAssertEqualObjects(good.wendu, @"22");
+    XCTAssertEqual(good.forecast.count, 7u);
+    XCTAssertEqual(good.hours.count, 1u);
+    [self fetch:[self forecastAtAge:900 temperature:@23 days:7] area:city expected:@"23"];
+    XCTAssertEqualObjects([ZSRHttpTool cachedWeatherForArea:city].wendu, @"23");
+    XCTAssertEqualObjects([ZSRHttpTool cachedWeatherForArea:other].wendu, @"12");
+}
+
+- (void)testRejectsWrongUnitsImpossibleValuesAndInvalidDaySequence {
+    NSMutableDictionary *reply = [self forecastAtAge:300 temperature:@20 days:7];
+    reply[@"current_units"] = @{@"temperature_2m":@"°F"};
+    XCTAssertNil([WeatherData parse:reply city:@"测试"]);
+    reply[@"current_units"] = @{@"temperature_2m":@"°C", @"time":@"unixtime"};
+    reply[@"daily_units"] = @{@"temperature_2m_min":@"°F"};
+    XCTAssertNil([WeatherData parse:reply city:@"测试"]);
+    reply[@"daily_units"] = @{@"temperature_2m_min":@"°C"};
+    reply[@"hourly_units"] = @{@"temperature_2m":@"°F"};
+    MyData *weather = [WeatherData parse:reply city:@"测试"];
+    XCTAssertEqual(weather.forecast.count, 7u);
+    XCTAssertNil(weather.forecast.firstObject.sunrise);
+    XCTAssertEqual(weather.hours.count, 0u);
+    reply[@"daily"][@"temperature_2m_min"][0] = @(-999);
+    XCTAssertNil([WeatherData parse:reply city:@"测试"]);
+    reply[@"daily"][@"temperature_2m_min"][0] = @10;
+    reply[@"daily"][@"time"][1] = @(1798560000 + 43200);
+    XCTAssertNil([WeatherData parse:reply city:@"测试"]);
+}
+
+- (void)testDeletingCityInvalidatesPendingWeatherResponse {
+    ZSRArea *area = self.temporaryArea;
+    offline = NO;
+    responseBody = [NSJSONSerialization dataWithJSONObject:[self forecastAtAge:300 temperature:@20 days:7]
+                                                   options:0 error:nil];
+    XCTestExpectation *unexpected = [self expectationWithDescription:@"No late weather result"];
+    unexpected.inverted = YES;
+    [TestWeatherClient requestArea:area completion:^(MyData *data, NSString *message) { [unexpected fulfill]; }];
+    [ZSRHttpTool removeCacheForArea:area];
+    [self waitForExpectationsWithTimeout:0.3 handler:nil];
+    XCTAssertNil([ZSRHttpTool cachedWeatherForArea:area]);
 }
 @end

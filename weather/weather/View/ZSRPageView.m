@@ -68,25 +68,48 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
         }
         [self addSubview:_tableView];
         _status = [UIButton buttonWithType:UIButtonTypeSystem];
+        _status.accessibilityIdentifier = @"weatherStatus";
         _status.tintColor = UIColor.whiteColor;
         _status.titleLabel.numberOfLines = 0;
         _status.titleLabel.textAlignment = NSTextAlignmentCenter;
         _status.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
-        [_status addTarget:self action:@selector(refresh) forControlEvents:UIControlEventTouchUpInside];
+        [_status addTarget:self action:@selector(refreshWeather) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:_status];
-        [self showStatus:_mydata ? @"已缓存" : @"正在获取天气…" retry:NO];
+        NSString *cache = [WeatherData isObservationStale:_mydata.time now:_labelDate] ? @"缓存已过期" : @"已缓存";
+        [self showStatus:_mydata ? cache : @"正在获取天气…" retry:NO];
     }
     return self;
+}
+
+// Keep both services reachable even if weather has never succeeded. Reuse the
+// same card and pull-to-refresh control when a retry restores the forecast.
+- (void)layoutWithoutWeather:(CGRect)current air:(CGRect)air {
+    self.tableView.hidden = YES;
+    self.pane.hidden = NO;
+    self.pane.frame = self.bounds;
+    if (self.status.superview != self.pane) [self.pane addSubview:self.status];
+    if (self.header.superview != self.pane) [self.pane addSubview:self.header];
+    CGSize card = [self.header sizeThatFits:CGSizeMake(air.size.width - 24, air.size.height)];
+    CGFloat height = self.bounds.size.height;
+    if (CGRectIsEmpty(current)) {
+        CGFloat groupHeight = 124 + card.height;
+        CGRect group = CGRectMake(0, MAX(8, floor((height - groupHeight) / 2)), air.size.width, groupHeight);
+        CGRectDivide(group, &current, &air, 124, CGRectMinYEdge);
+        height = MAX(height, CGRectGetMaxY(group) + 8);
+    }
+    self.status.frame = CGRectInset(current, 12, MAX(0, floor((current.size.height - 112) / 2)));
+    self.header.frame = (CGRect){CGPointMake(floor(CGRectGetMidX(air) - card.width / 2),
+                                             floor(CGRectGetMidY(air) - card.height / 2)), card};
+    self.pane.contentSize = CGSizeMake(self.bounds.size.width, height);
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGRect content = self.bounds;
-    CGFloat h = self.status.hidden ? 0 : (self.mydata ? 54 : CGRectGetHeight(content));
+    CGFloat h = self.mydata && !self.status.hidden ? 54 : 0;
     CGRect banner;
     CGRectDivide(content, &banner, &content, h, CGRectMinYEdge);
-    self.status.frame = CGRectInset(banner, 12, 0);
-    if (!self.mydata || CGRectIsEmpty(content)) return;
+    if (CGRectIsEmpty(content)) return;
 
     // Use the actual space UIKit leaves around the fold, including asymmetric safe areas.
     CGRect division = CGRectNull;
@@ -114,7 +137,15 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
 
     // Keep the same hourly collection and scroll state while changing displays.
     BOOL separate = current.size.width >= 276 && current.size.height >= 190 && forecast.size.width >= 290;
-    BOOL wasSeparate = !self.pane.hidden;
+    if (!self.mydata) {
+        [self layoutWithoutWeather:separate ? current : CGRectZero air:separate ? forecast : content];
+        return;
+    }
+    if (self.status.superview != self) [self addSubview:self.status];
+    if (separate && !horizontalFold) banner.size.width = current.size.width;
+    self.status.frame = CGRectInset(banner, 12, 0);
+    BOOL wasSeparate = !self.pane.hidden && !self.tableView.hidden;
+    self.tableView.hidden = NO;
     self.pane.hidden = !separate;
     if (!separate) forecast = content;
     CGFloat w = separate ? current.size.width : width;
@@ -155,6 +186,8 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
 
 - (void)showStatus:(NSString *)text retry:(BOOL)retry {
     self.status.userInteractionEnabled = retry;
+    self.status.accessibilityTraits = retry ? UIAccessibilityTraitButton : UIAccessibilityTraitStaticText;
+    self.status.accessibilityHint = retry ? @"重试天气请求" : nil;
     self.status.hidden = !text;
     if (text) {
         NSString *title = self.mydata ? text : [NSString stringWithFormat:@"%@\n\n%@", self.area.displayName,text];
@@ -166,28 +199,73 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
 - (void)updateLabelsForDate:(NSDate *)now {
     if (![WeatherData isSameDay:self.labelDate asDate:now]) [self.tableView reloadData];
     if (self.mydata) [self.header showWeather:self.mydata now:now];
+    if (self.mydata && !self.request && [WeatherData isObservationStale:self.mydata.time now:now] &&
+        ![WeatherData isObservationStale:self.mydata.time now:self.labelDate]) {
+        [self showStatus:@"缓存已过期 · 点按重试" retry:YES];
+    }
     [self updateAirAt:now];
     self.labelDate = now;
+}
+
+- (void)updateDaylightAt:(NSDate *)now {
+    if (self.mydata) [self.header showDay:[WeatherData dayForData:self.mydata now:now] now:now];
+}
+
+// Each service has its own completion time. A failed request schedules a new
+// check from its attempt time, never an immediate zero-delay timer.
+- (NSDate *)nextRefreshAfter:(NSDate *)now {
+    NSTimeInterval hour = floor(now.timeIntervalSince1970 / 3600) + 1;
+    NSDate *next = [NSDate dateWithTimeIntervalSince1970:hour * 3600];
+    NSDate *weather = self.lastSuccess ?: self.lastAttempt;
+    NSDate *air = self.airSuccess ?: self.airAttempt;
+    NSDate *deadlines[] = {
+        self.request ? nil : [weather dateByAddingTimeInterval:ZSRWeatherRefreshInterval],
+        self.airRequest ? nil : [air dateByAddingTimeInterval:ZSRWeatherRefreshInterval],
+        [self.mydata.time dateByAddingTimeInterval:ZSRObservationLifetime],
+        [self.air.time dateByAddingTimeInterval:ZSRObservationLifetime]
+    };
+    for (NSUInteger i = 0; i < sizeof(deadlines) / sizeof(deadlines[0]); i++) {
+        NSDate *deadline = deadlines[i];
+        if ([deadline compare:now] == NSOrderedDescending) next = [next earlierDate:deadline];
+    }
+    return next;
 }
 
 - (void)updateAirAt:(NSDate *)now {
     [self.header showAir:self.air loading:self.airRequest != nil error:self.airError cached:!self.airSuccess now:now];
 }
 
+- (NSURLSessionDataTask *)requestAirWithCompletion:(void (^)(ZSRAirQuality *, NSString *))completion {
+    return [ZSRAirQuality requestArea:self.area completion:completion];
+}
+
+- (NSURLSessionDataTask *)requestWeatherWithCompletion:(void (^)(MyData *, NSString *))completion {
+    return [ZSRHttpTool requestArea:self.area completion:completion];
+}
+
+- (void)endRefreshingIfIdle {
+    if (self.airRequest || self.request) return;
+    [self.tableView.refreshControl endRefreshing];
+    [self.pane.refreshControl endRefreshing];
+}
+
 - (void)refreshAir {
     if (self.airRequest) return;
-    self.airAttempt = NSDate.date;
+    NSDate *started = NSDate.date;
+    self.airAttempt = started;
     self.airError = nil;
     __weak typeof(self) weakSelf = self;
-    self.airRequest = [ZSRAirQuality requestArea:self.area completion:^(ZSRAirQuality *air, NSString *error) {
+    self.airRequest = [self requestAirWithCompletion:^(ZSRAirQuality *air, NSString *error) {
         typeof(self) self = weakSelf;
-        if (!self || !self.airRequest) return;
+        if (!self.airRequest || self.airAttempt != started) return;
         self.airRequest = nil;
+        [self endRefreshingIfIdle];
         if (air) self.air = air;
         self.airSuccess = air ? NSDate.date : nil;
         self.airError = error;
         NSDate *now = NSDate.date;
         [self updateAirAt:now];
+        [NSNotificationCenter.defaultCenter postNotificationName:ZSRPageViewDidUpdateNotification object:self];
         BOOL pending = self.airRolloverPending;
         self.airRolloverPending = NO;
         if (pending && (!air || [self isPreviousHour:air.time now:now]) &&
@@ -235,7 +313,8 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
         if (!sameDay) self.refreshAfterRollover = YES;
         return;
     }
-    if (![WeatherData shouldRefreshSince:self.lastSuccess now:now]) return;
+    if (![WeatherData shouldRefreshSince:self.lastSuccess now:now] &&
+        ![WeatherData isObservationStale:self.mydata.time now:now]) return;
     // Avoid retry storms on repeated page changes. Returning from the initial
     // wireless permission prompt may need one immediate retry without a cache.
     if (sameDay && [now timeIntervalSinceDate:self.lastAttempt] >= 0 &&
@@ -255,29 +334,30 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
     if (self.request) return;
     NSDate *started = NSDate.date;
     self.lastAttempt = started;
-    [self showStatus:self.mydata ? @"正在更新 · 当前为缓存" : @"正在获取天气…" retry:NO];
+    NSString *progress = [WeatherData isObservationStale:self.mydata.time now:started] ?
+        @"正在更新 · 缓存已过期" : @"正在更新 · 当前为缓存";
+    [self showStatus:self.mydata ? progress : @"正在获取天气…" retry:NO];
     __weak typeof(self) weakSelf = self;
-    self.request = [ZSRHttpTool requestArea:self.area completion:^(MyData *data, NSString *error) {
+    self.request = [self requestWeatherWithCompletion:^(MyData *data, NSString *error) {
         typeof(self) self = weakSelf;
-        if (!self || self.lastAttempt != started) return;
+        if (!self.request || self.lastAttempt != started) return;
         self.request = nil;
-        [self.tableView.refreshControl endRefreshing];
-        [self.pane.refreshControl endRefreshing];
+        [self endRefreshingIfIdle];
         NSDate *now = NSDate.date;
-        BOOL expired = ![WeatherData isSameDay:data.time asDate:now];
+        BOOL expired = [WeatherData isObservationStale:data.time now:now];
         if (data) {
             self.mydata = data;
             self.labelDate = now;
             [self.header showWeather:data now:now];
-            self.lastSuccess = expired ? started : now;
+            self.lastSuccess = expired ? nil : now;
             [self showStatus:expired ? @"天气已过期 · 点按重试" : nil retry:expired];
             [self.tableView reloadData];
         } else {
             [self updateLabelsForDate:now];
             self.lastSuccess = nil;
-            NSString *cache = [WeatherData isSameDay:self.mydata.time asDate:now] ? @"正在显示缓存" : @"缓存已过期";
+            NSString *cache = [WeatherData isObservationStale:self.mydata.time now:now] ? @"缓存已过期" : @"正在显示缓存";
             NSString *message = self.mydata ? [NSString stringWithFormat:@"%@\n%@ · 点按重试", error, cache] :
-                [NSString stringWithFormat:@"%@\n点按重试", error];
+                [NSString stringWithFormat:@"%@\n点按重试天气", error];
             [self showStatus:message retry:YES];
         }
         [NSNotificationCenter.defaultCenter postNotificationName:ZSRPageViewDidUpdateNotification object:self];
@@ -292,10 +372,12 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
     self.airRolloverPending = NO;
     [self.airRequest cancel];
     self.airRequest = nil;
+    self.airAttempt = nil;
     [self.request cancel];
     self.request = nil;
     self.lastAttempt = nil;
     self.refreshAfterRollover = NO;
+    [self endRefreshingIfIdle];
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {

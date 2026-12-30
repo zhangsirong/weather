@@ -2,6 +2,7 @@
 #import "WeatherData.h"
 #import "ZSRArea.h"
 #import "MyData.h"
+#import "ForecastPart.h"
 
 @implementation ZSRHttpTool
 
@@ -31,8 +32,33 @@
     return [WeatherData parse:[NSJSONSerialization JSONObjectWithData:bytes options:0 error:nil] city:area.displayName];
 }
 
++ (NSMutableDictionary<NSString *, NSURLSessionDataTask *> *)pending {
+    static NSMutableDictionary *requests;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ requests = [NSMutableDictionary dictionary]; });
+    return requests;
+}
+
 + (void)removeCacheForArea:(ZSRArea *)area {
+    [self.pending[area.areaid] cancel];
+    [self.pending removeObjectForKey:area.areaid];
     [NSFileManager.defaultManager removeItemAtURL:[self cacheURL:area] error:nil];
+}
+
++ (NSDate *)now {
+    return NSDate.date;
+}
+
++ (NSString *)rejectionForWeather:(MyData *)weather previous:(MyData *)previous now:(NSDate *)now {
+    if ([WeatherData isObservationStale:weather.time now:now]) return @"天气数据未更新";
+    // A future-dated cache must not block recovery after a clock correction.
+    if (!previous || [previous.time compare:now] == NSOrderedDescending) return nil;
+    if ([weather.time compare:previous.time] == NSOrderedAscending) return @"天气数据未更新";
+    // Compare the remaining forecast, not the number of days/hours originally downloaded.
+    if ([weather.forecast.lastObject.day compare:previous.forecast.lastObject.day] == NSOrderedAscending ||
+        [WeatherData hoursForData:weather now:now].count < [WeatherData hoursForData:previous now:now].count)
+        return @"天气数据不完整，请重试";
+    return nil;
 }
 
 + (NSString *)messageForError:(NSError *)error status:(NSInteger)status {
@@ -54,6 +80,9 @@
     NSURLRequest *request = [NSURLRequest requestWithURL:area.forecastURL
                                             cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
                                         timeoutInterval:15];
+    NSString *city = area.areaid;
+    [self.pending[city] cancel];
+    __block __weak NSURLSessionDataTask *weakTask;
     NSURLSessionDataTask *task = [self.session dataTaskWithRequest:request
         completionHandler:^(NSData *bytes, NSURLResponse *response, NSError *error) {
         NSInteger status = [(NSHTTPURLResponse *)response statusCode];
@@ -62,12 +91,25 @@
             id json = [NSJSONSerialization JSONObjectWithData:bytes options:0 error:nil];
             weather = [WeatherData parse:json city:area.displayName];
         }
+        MyData *previous = weather ? [self cachedWeatherForArea:area] : nil;
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (error.code == NSURLErrorCancelled) return;
-            if (weather) [bytes writeToURL:[self cacheURL:area] atomically:YES];
-            completion(weather, weather ? nil : [self messageForError:error status:status]);
+            // Deletion can happen after the URL task finished but before this block runs.
+            NSURLSessionDataTask *active = self.pending[city];
+            if (!active || active != weakTask) return;
+            [self.pending removeObjectForKey:city];
+            if (error.code == NSURLErrorCancelled || active.state == NSURLSessionTaskStateCanceling) return;
+            NSString *reason = weather ? [self rejectionForWeather:weather previous:previous now:self.now]
+                                       : [self messageForError:error status:status];
+            if (reason) {
+                completion(nil, reason);
+                return;
+            }
+            [bytes writeToURL:[self cacheURL:area] atomically:YES];
+            completion(weather, nil);
         });
     }];
+    weakTask = task;
+    self.pending[city] = task;
     [task resume];
     return task;
 }

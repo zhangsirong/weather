@@ -46,6 +46,11 @@
         XCTAssertTrue([app.staticTexts[key].label containsString:@":"]);
     }
     [self saveScreen:@"Overview"];
+    XCTAssertTrue([hours.staticTexts[@"hour.0"].label containsString:@"时至"]);
+    [app.buttons[@"hourlyInfo"] tap];
+    XCTAssertTrue([app.alerts[@"逐时预报说明"] waitForExistenceWithTimeout:4]);
+    [self saveScreen:@"HourlyInfo"];
+    [app.alerts.buttons[@"关闭"] tap];
     [air tap];
     XCTAssertTrue([app.alerts.firstMatch waitForExistenceWithTimeout:4]);
     XCTAssertTrue([app.alerts.staticTexts matchingPredicate:[NSPredicate predicateWithFormat:@"label CONTAINS 'PM10'"]].count > 0);
@@ -62,7 +67,7 @@
     [self saveScreen:@"LifeDetails"];
     [app.alerts.buttons[@"关闭"] tap];
     XCUIElement *last = hours.staticTexts[@"hour.23"];
-    for (NSInteger attempt = 0; attempt < 6 && !(last.exists && last.isHittable); ++attempt)
+    for (NSInteger attempt = 0; attempt < 9 && !(last.exists && last.isHittable); ++attempt)
         [hours swipeLeft];
     XCTAssertTrue(last.isHittable);
     XCTAssertTrue(app.staticTexts[@"深圳"].isHittable);

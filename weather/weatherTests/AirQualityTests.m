@@ -4,6 +4,8 @@
 #import "MyData.h"
 #import "WeatherData.h"
 #import "ZSRForecastHeader.h"
+#import "ZSRPageView.h"
+#import "ZSRHttpTool.h"
 
 static NSDictionary *airPayload;
 static NSInteger airStatus;
@@ -82,6 +84,17 @@ static NSInteger airStatus;
                       @{@"current":@{@"time":@1798606800000,@"us_aqi":@30}}]) {
         XCTAssertNil([ZSRAirQuality parse:bad]);
     }
+}
+
+- (void)testUnitsMustMatchTheDisplayedAirIndexAndParticles {
+    NSMutableDictionary *json = [[self payload:@42 age:0] mutableCopy];
+    json[@"current_units"] = @{@"time":@"unixtime", @"us_aqi":@"USAQI", @"pm2_5":@"μg/m³"};
+    XCTAssertEqualObjects([ZSRAirQuality parse:json].pm25, @12.7);
+    json[@"current_units"] = @{@"pm2_5":@"mg/m³"};
+    XCTAssertNil([ZSRAirQuality parse:json].pm25);
+    XCTAssertEqual([ZSRAirQuality parse:json].index, 42);
+    json[@"current_units"] = @{@"us_aqi":@"European AQI"};
+    XCTAssertNil([ZSRAirQuality parse:json]);
 }
 
 - (void)testStaleAirAfterTwoHoursClockChangeOrBeijingMidnight {
@@ -203,5 +216,176 @@ static NSInteger airStatus;
     XCTAssertTrue([card.accessibilityLabel containsString:@"过期"]);
     [card sendActionsForControlEvents:UIControlEventTouchUpInside];
     XCTAssertEqual(retries, 2);
+}
+@end
+
+// Test the real page transitions while controlling completion order. Neither
+// suspended task is resumed, and the app's shared session is never replaced.
+@interface OfflineWeatherPage : ZSRPageView
+@property (nonatomic, strong) NSURLSession *session;
+@property (nonatomic, copy) void (^replyAir)(ZSRAirQuality *, NSString *);
+@property (nonatomic, copy) void (^replyWeather)(MyData *, NSString *);
+@property (nonatomic) NSInteger airCount, weatherCount;
+@end
+
+@implementation OfflineWeatherPage
+- (NSURLSessionDataTask *)requestAirWithCompletion:(void (^)(ZSRAirQuality *, NSString *))completion {
+    self.airCount++;
+    self.replyAir = completion;
+    return [self.session dataTaskWithURL:[NSURL URLWithString:@"https://air.invalid/"]];
+}
+- (NSURLSessionDataTask *)requestWeatherWithCompletion:(void (^)(MyData *, NSString *))completion {
+    self.weatherCount++;
+    self.replyWeather = completion;
+    return [self.session dataTaskWithURL:[NSURL URLWithString:@"https://weather.invalid/"]];
+}
+@end
+
+@interface PartialServiceTests : XCTestCase
+@property (nonatomic, strong) OfflineWeatherPage *page;
+@end
+
+@implementation PartialServiceTests
+- (void)setUp {
+    [super setUp];
+    self.continueAfterFailure = NO;
+    ZSRArea *area = [ZSRArea areaWithDict:@{@"areaid":NSUUID.UUID.UUIDString, @"namecn":@"测试城市"}];
+    self.page = [[OfflineWeatherPage alloc] initWithArea:area];
+    self.page.session = [NSURLSession sessionWithConfiguration:NSURLSessionConfiguration.ephemeralSessionConfiguration];
+    self.page.frame = CGRectMake(0, 0, 320, 510);
+    [self.page refreshIfNeeded];
+    [self.page layoutIfNeeded];
+    XCTAssertNotNil(self.page.replyAir);
+    XCTAssertNotNil(self.page.replyWeather);
+}
+
+- (void)tearDown {
+    [self.page cancel];
+    [self.page.session invalidateAndCancel];
+    self.page = nil;
+    [super tearDown];
+}
+
+- (MyData *)weatherAt:(NSDate *)time {
+    NSNumber *midnight = @([WeatherData nextMidnightAfter:time].timeIntervalSince1970 - 86400);
+    return [WeatherData parse:@{@"current":@{@"temperature_2m":@18, @"time":@(time.timeIntervalSince1970), @"weather_code":@3},
+                                @"daily":@{@"time":@[midnight], @"temperature_2m_max":@[@20],
+                                           @"temperature_2m_min":@[@10], @"weather_code":@[@3]}} city:@"测试城市"];
+}
+
+- (ZSRAirQuality *)air {
+    return [ZSRAirQuality parse:@{@"current":@{@"time":@(NSDate.date.timeIntervalSince1970), @"us_aqi":@36}}];
+}
+
+- (UIView *)visible:(NSString *)identifier in:(UIView *)view {
+    if (view.hidden) return nil;
+    if ([view.accessibilityIdentifier isEqual:identifier]) return view;
+    for (UIView *subview in view.subviews) {
+        UIView *match = [self visible:identifier in:subview];
+        if (match) return match;
+    }
+    return nil;
+}
+
+- (void)testAirSurvivesWeather503AndWeatherRetryDoesNotRequestAir {
+    self.page.replyAir(self.air, nil);
+    self.page.replyWeather(nil, [ZSRHttpTool messageForError:nil status:503]);
+    [self.page layoutIfNeeded];
+    UIControl *card = (UIControl *)[self visible:@"airQuality" in:self.page];
+    UIButton *status = (UIButton *)[self visible:@"weatherStatus" in:self.page];
+    XCTAssertTrue([status.currentTitle containsString:@"天气服务暂时不可用"]);
+    XCTAssertTrue([card.accessibilityLabel containsString:@"，36，"]);
+    XCTAssertNil([self visible:@"currentTemperature" in:self.page]);
+    for (NSNumber *width in @[@320, @800]) {
+        self.page.frame = CGRectMake(0, 0, width.doubleValue, 510);
+        [self.page layoutIfNeeded];
+        CGRect frame = [card convertRect:card.bounds toView:self.page];
+        XCTAssertFalse(CGRectIsEmpty(frame));
+        XCTAssertTrue(CGRectContainsRect(self.page.bounds, frame));
+        XCTAssertFalse(CGRectIntersectsRect(frame, [status convertRect:status.bounds toView:self.page]));
+    }
+    [status sendActionsForControlEvents:UIControlEventTouchUpInside];
+    XCTAssertEqual(self.page.weatherCount, 2);
+    XCTAssertEqual(self.page.airCount, 1);
+    self.page.replyWeather([self weatherAt:NSDate.date], nil);
+    [self.page layoutIfNeeded];
+    XCTAssertNil([self visible:@"weatherStatus" in:self.page]);
+    XCTAssertNotNil([self visible:@"currentTemperature" in:self.page]);
+    XCTAssertEqual(card, [self visible:@"airQuality" in:self.page]);
+}
+
+- (void)testBothFailAndAirCanRecoverBeforeWeather {
+    self.page.replyWeather(nil, @"网络不可用");
+    self.page.replyAir(nil, @"空气质量暂不可用");
+    [self.page layoutIfNeeded];
+    UIControl *card = (UIControl *)[self visible:@"airQuality" in:self.page];
+    XCTAssertTrue([card.accessibilityLabel containsString:@"点按重试"]);
+    [card sendActionsForControlEvents:UIControlEventTouchUpInside];
+    XCTAssertEqual(self.page.airCount, 2);
+    XCTAssertEqual(self.page.weatherCount, 1);
+    self.page.replyAir(self.air, nil);
+    XCTAssertTrue([card.accessibilityLabel containsString:@"模型估算"]);
+    XCTAssertNotNil([self visible:@"weatherStatus" in:self.page]);
+}
+
+- (void)testFirstNetworkPromptDismissalRetriesBothWithoutDuplicateRequests {
+    NSString *offline = [ZSRHttpTool messageForError:[NSError errorWithDomain:NSURLErrorDomain
+        code:NSURLErrorDataNotAllowed userInfo:nil] status:0];
+    self.page.replyWeather(nil, offline);
+    self.page.replyAir(nil, @"空气质量暂不可用");
+    [self.page refreshIfNeeded];
+    XCTAssertEqual(self.page.weatherCount, 1);
+    XCTAssertEqual(self.page.airCount, 1);
+    [self.page refreshOnActivation];
+    [self.page refreshOnActivation];
+    XCTAssertEqual(self.page.weatherCount, 2);
+    XCTAssertEqual(self.page.airCount, 2);
+    self.page.replyAir(self.air, nil);
+    self.page.replyWeather([self weatherAt:NSDate.date], nil);
+    [self.page layoutIfNeeded];
+    XCTAssertNil([self visible:@"weatherStatus" in:self.page]);
+    XCTAssertTrue([[self visible:@"airQuality" in:self.page].accessibilityLabel containsString:@"模型估算"]);
+}
+
+- (void)testPullRefreshWaitsForBothAndPreservesAirAndExpiredWeather {
+    // UIRefreshControl defers beginRefreshing when its scroll view is offscreen.
+    UIWindowScene *scene = (UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject;
+    OfflineWeatherPage *page = self.page;
+    [scene.keyWindow addSubview:page];
+    [self addTeardownBlock:^{ [page removeFromSuperview]; }];
+    XCTAssertNotNil(page.window);
+    self.page.replyWeather(nil, @"网络不可用");
+    self.page.replyAir(self.air, nil);
+    [self.page layoutIfNeeded];
+    UIScrollView *scroll = (UIScrollView *)[self visible:@"weatherStatus" in:self.page].superview;
+    UIRefreshControl *refresh = scroll.refreshControl;
+    [refresh beginRefreshing];
+    XCTAssertTrue(refresh.refreshing);
+    [refresh sendActionsForControlEvents:UIControlEventValueChanged];
+    XCTAssertEqual(self.page.weatherCount, 2);
+    XCTAssertEqual(self.page.airCount, 2);
+    self.page.replyWeather([self weatherAt:[NSDate.date dateByAddingTimeInterval:-7300]], nil);
+    XCTAssertTrue(refresh.refreshing);
+    XCTAssertNil(self.page.lastSuccess);
+    self.page.replyAir(nil, @"请求超时");
+    XCTAssertFalse(refresh.refreshing);
+    [self.page layoutIfNeeded];
+    UIView *card = [self visible:@"airQuality" in:self.page];
+    XCTAssertTrue([card.accessibilityLabel containsString:@"缓存"]);
+    XCTAssertTrue([card.accessibilityLabel containsString:@"，36，"]);
+    UIButton *status = (UIButton *)[self visible:@"weatherStatus" in:self.page];
+    XCTAssertTrue([status.currentTitle containsString:@"过期"]);
+    [status sendActionsForControlEvents:UIControlEventTouchUpInside];
+    self.page.replyWeather(nil, @"请求超时");
+    XCTAssertTrue([status.currentTitle containsString:@"缓存已过期"]);
+    XCTAssertEqualObjects(self.page.mydata.wendu, @"18");
+}
+
+- (void)testCancelledPageIgnoresBothLateReplies {
+    [self.page cancel];
+    self.page.replyWeather([self weatherAt:NSDate.date], nil);
+    self.page.replyAir(self.air, nil);
+    XCTAssertNil(self.page.mydata);
+    XCTAssertFalse([[self visible:@"airQuality" in:self.page].accessibilityLabel containsString:@"，36，"]);
 }
 @end

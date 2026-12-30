@@ -2,6 +2,7 @@
 #import "ZSRPageView.h"
 #import "ZSRArea.h"
 #import "WeatherData.h"
+#import "MyData.h"
 
 @interface ZSREditController ()
 @property (nonatomic, strong) NSTimer *summaryTimer;
@@ -53,6 +54,8 @@
     for (ZSRPageView *page in self.dataSource) {
         if (![WeatherData shouldRefreshSince:page.lastSuccess now:now])
             next = [next earlierDate:[page.lastSuccess dateByAddingTimeInterval:ZSRWeatherRefreshInterval]];
+        if (![WeatherData isObservationStale:page.mydata.time now:now])
+            next = [next earlierDate:[page.mydata.time dateByAddingTimeInterval:ZSRObservationLifetime]];
     }
     [self.summaryTimer invalidate];
     __weak typeof(self) weakSelf = self;

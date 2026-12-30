@@ -90,6 +90,8 @@ static void style(UIView *card) {
         [self setupAir];
         [self setupSolar];
         [self setupLife];
+        // The air service may be the only one available on first launch.
+        _current.hidden = _hourly.hidden = _solarCard.hidden = _lifeCard.hidden = YES;
     }
     return self;
 }
@@ -148,7 +150,9 @@ static void style(UIView *card) {
 }
 
 - (void)showWeather:(MyData *)data now:(NSDate *)now {
+    self.current.hidden = self.hourly.hidden = self.solarCard.hidden = self.lifeCard.hidden = NO;
     self.current.model = [ZSRTadayManage tadayWeatherWithMyData:data];
+    self.hourly.onDetail = self.onDetail;
     [self.hourly showHours:[WeatherData hoursForData:data now:now] now:now];
     ForecastPart *day = [WeatherData dayForData:data now:now];
     [self showDay:day now:now];
@@ -220,10 +224,12 @@ static NSString *particle(NSNumber *pm) {
     NSString *state = expired ? @"过期" : (cached ? @"缓存" : @"模型估算");
     NSString *status = air ? [NSString stringWithFormat:@"%@ %@",state,stamp] : @"";
     if (self.canRetryAir) status = air ? [status stringByAppendingString:@" · 重试"] : @"点按重试";
-    self.airStatus.text = loading && !air ? @"获取空气数据…" : status;
+    if (loading) status = !air ? @"获取空气数据…" :
+        (expired ? @"缓存已过期 · 更新中" : [NSString stringWithFormat:@"更新中 · %@", stamp]);
+    self.airStatus.text = status;
     self.airCard.accessibilityLabel = [@[self.airTitle.text,self.airValue.text,self.airCategory.text,self.airPM.text ?: @"",
                                         self.airStatus.text,self.airSource.text] componentsJoinedByString:@"，"];
-    self.airCard.accessibilityHint = self.canRetryAir ? @"重试空气质量请求" : @"查看颗粒物和数据来源";
+    self.airCard.accessibilityHint = loading ? nil : (self.canRetryAir ? @"重试空气质量请求" : @"查看颗粒物和数据来源");
 }
 
 - (void)openAir {
@@ -243,16 +249,33 @@ static NSString *particle(NSNumber *pm) {
 }
 
 - (CGSize)sizeThatFits:(CGSize)size {
+    if (self.current.hidden) return CGSizeMake(MIN(size.width, 340), 140);
     // The upper half of a sideways Duo is wide but short. Fit both columns
     // above the hinge. The cover uses tighter spacing without reducing text.
     if (size.width >= 600 && size.height < 490) return CGSizeMake(size.width, 312);
     return CGSizeMake(size.width, size.height < 634 ? 588 : 634);
 }
 
+- (void)layoutAirCard:(CGRect)frame {
+    self.airCard.frame = frame;
+    CGFloat width = frame.size.width - 24;
+    self.airTitle.frame = CGRectMake(12, 9, width, 21);
+    self.airValue.frame = CGRectMake(12, 31, MIN(58, width*0.4), 39);
+    CGFloat categoryX = CGRectGetMaxX(self.airValue.frame) + 3;
+    self.airCategory.frame = CGRectMake(categoryX, 31, frame.size.width-categoryX-10, 39);
+    self.airPM.frame = CGRectMake(12, 72, width, 18);
+    self.airStatus.frame = CGRectMake(12, 94, width, 17);
+    self.airSource.frame = CGRectMake(12, 114, width, 16);
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat w = self.bounds.size.width;
     if (w <= 0) return;
+    if (self.current.hidden) {
+        [self layoutAirCard:self.bounds];
+        return;
+    }
     BOOL paired = w >= 600 && self.bounds.size.height < 490;
     BOOL compact = self.bounds.size.height < 634;
     CGFloat margin = w < 355 ? 8 : 12, gap = 10;
@@ -264,16 +287,10 @@ static NSString *particle(NSNumber *pm) {
     self.hourly.frame = CGRectMake(columnX, paired ? 6 : heroHeight, inner, 144);
     CGFloat y = CGRectGetMaxY(self.hourly.frame) + (compact ? 8 : 12);
     CGFloat panelHeight = compact ? 136 : 140;
-    self.airCard.frame = CGRectMake(columnX, y, half, panelHeight);
+    [self layoutAirCard:CGRectMake(columnX, y, half, panelHeight)];
     self.solarCard.frame = CGRectMake(w-margin-half, y, half, panelHeight);
     CGFloat width = half - 24;
-    self.airTitle.frame = self.sunTitle.frame = CGRectMake(12, 9, width, 21);
-    self.airValue.frame = CGRectMake(12, 31, MIN(58, width*0.4), 39);
-    CGFloat categoryX = CGRectGetMaxX(self.airValue.frame) + 3;
-    self.airCategory.frame = CGRectMake(categoryX, 31, half-categoryX-10, 39);
-    self.airPM.frame = CGRectMake(12, 72, width, 18);
-    self.airStatus.frame = CGRectMake(12, 94, width, 17);
-    self.airSource.frame = CGRectMake(12, 114, width, 16);
+    self.sunTitle.frame = CGRectMake(12, 9, width, 21);
     self.arc.frame = CGRectMake(15, 35, half-30, 43);
     self.rise.frame = CGRectMake(12, 79, width/2, 23);
     self.set.frame = CGRectMake(half/2, 79, width/2, 23);

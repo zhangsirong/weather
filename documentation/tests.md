@@ -9,16 +9,17 @@
 | 城市索引 | 编号、坐标一一对应，新增区有父级城市，深圳和广州各区齐全 | Tools/check-areas.py，离线校验，可指定 GeoNames 原始压缩包复核 |
 | 地名检索 | 南山、海珠命中正确区，不能误选山南、珠海。所有天气标题可区分，旧白云仍指贵阳 | ZSRArea、weatherTests 的搜索和迁移单测 |
 | 首次联网与容错 | 等待授权有上限，断网和服务异常给出不同提示，坏响应不能覆盖成功缓存 | ZSRHttpTool、WeatherData、weatherTests 的请求桩集成测试 |
-| 北京时间 | 跨年零点重算今天并允许刷新，10 分钟内同日不重复刷新，旧数据标明缓存或过期 | WeatherData、WeatherRolloverTests，固定时刻单测 |
+| 北京时间 | 跨年零点、13:55 刷新后 14:05 仍能到期、独立请求调度、过期标记与日照重绘 | WeatherData、WeatherRolloverTests，固定时刻单测 |
 | 选城与重启 | 选深圳，重启保留，添加北京、左右切换和删除 | weatherUITests 的 testFirstCityAndRelaunch，联网端到端 |
 | 区县和重名 | 拼音选南山，滑动切换两个朝阳，页面区分省份，管理列表有北京时间 | testDistrictAndDuplicateNames，联网端到端 |
 | 可选定位 | 模拟器拒绝定位仍能手选，允许后先推荐，点按确认后有天气 | testOptionalLocationAllowsManualFallbackAndLocalSuggestion，联网端到端 |
 | 双屏布局 | 展开、半开、旋转和合上时保持第二座城市及分栏位置 | testWeatherOnDuoKeepsSelectedCityAcrossDisplays，仅 Duo 模拟器 |
 | 逐时与日照 | 整点窗口、午夜跨天、旧缓存和损坏的可选字段。缺小时不挪用窗口之外的数据 | WeatherHourlyAndSunTests |
 | 空气质量 | AQI 档位、PM 缺值、缓存时效、同城删除、限频、离线和倒序响应 | AirQualityTests，含 URLProtocol 集成测试 |
-| 独立降级 | 旧天气无逐时与日照、空气接口失败时保留天气，卡片独立重试及过期提示 | WeatherPanelTests |
+| 独立降级 | 无天气时展示空气、空气失败保留天气、两项全失败独立恢复、下拉等待两项完成、首次授权恢复及取消后回调 | WeatherPanelTests、PartialServiceTests |
+| 缓存保护 | 异常温度、单位、同城倒退、预报缩短、同时间修正和删除后延迟响应 | WeatherProtectionTests、AirQualityTests |
 | 生活指数 | 体感、降水、风速、紫外线各档临界值，实况降水优先，缓存过期 | LifeIndexTests |
-| 新版天气页 | 横滑至第 24 小时，空气卡片、PM10、日出日落、生活指数说明，换城后回到首小时及滚动查看七日预报 | testHourlyAirDaylightAndLife，真实接口端到端 |
+| 新版天气页 | 核对逐时说明并横滑至第 24 时段，空气卡片、PM10、日出日落、生活指数说明，换城后回到首小时及滚动查看七日预报 | testHourlyAirDaylightAndLife，真实接口端到端 |
 
 ## 后续测试
 

@@ -16,6 +16,8 @@ static NSNumber *nonnegativeNumber(id value) {
     if (![json isKindOfClass:NSDictionary.class]) return nil;
     NSDictionary *current = json[@"current"];
     if (![current isKindOfClass:NSDictionary.class]) return nil;
+    NSDictionary *units = json[@"current_units"];
+    if (![WeatherData units:units match:@{@"time":@"unixtime", @"us_aqi":@"USAQI"}]) return nil;
     NSNumber *timestamp = nonnegativeNumber(current[@"time"]);
     NSNumber *index = nonnegativeNumber(current[@"us_aqi"]);
     // Input is seconds since 1970, not milliseconds. The API specifies a 0–500 index.
@@ -25,8 +27,8 @@ static NSNumber *nonnegativeNumber(id value) {
     ZSRAirQuality *air = [self new];
     air->_time = [NSDate dateWithTimeIntervalSince1970:timestamp.doubleValue];
     air->_index = lround(index.doubleValue);
-    air->_pm25 = nonnegativeNumber(current[@"pm2_5"]);
-    air->_pm10 = nonnegativeNumber(current[@"pm10"]);
+    if ([WeatherData units:units match:@{@"pm2_5":@"μg/m³"}]) air->_pm25 = nonnegativeNumber(current[@"pm2_5"]);
+    if ([WeatherData units:units match:@{@"pm10":@"μg/m³"}]) air->_pm10 = nonnegativeNumber(current[@"pm10"]);
     return air;
 }
 
@@ -42,9 +44,7 @@ static NSNumber *nonnegativeNumber(id value) {
 }
 
 - (BOOL)isStaleAt:(NSDate *)now {
-    if (![WeatherData isSameDay:self.time asDate:now]) return YES;
-    NSTimeInterval age = [now timeIntervalSinceDate:self.time];
-    return age < 0 || age >= 2 * 3600;
+    return [WeatherData isObservationStale:self.time now:now];
 }
 
 + (NSURL *)cacheURL:(ZSRArea *)area {

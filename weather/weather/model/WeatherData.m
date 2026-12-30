@@ -3,6 +3,7 @@
 #import "ForecastPart.h"
 
 NSTimeInterval const ZSRWeatherRefreshInterval = 600;
+NSTimeInterval const ZSRObservationLifetime = 2 * 3600;
 
 @implementation WeatherData
 
@@ -85,11 +86,13 @@ static NSString *condition(NSNumber *code) {
     if (!data.hours.count || !now) return @[];
     NSDate *start = nil;
     if (![self.weatherCalendar rangeOfUnit:NSCalendarUnitHour startDate:&start interval:NULL forDate:now]) return @[];
+    // Open-Meteo timestamps precipitation at the end of each interval.
+    // At 13:53 the 14:00 sample covers 13–14, even for pre-update caches.
     NSMutableArray *window = [NSMutableArray arrayWithCapacity:24];
     for (ZSRHourlyForecast *hour in data.hours) {
         NSTimeInterval offset = [hour.time timeIntervalSinceDate:start];
-        if (offset >= 24 * 3600) break;
-        if (offset >= 0) [window addObject:hour];
+        if (offset > 24 * 3600) break;
+        if (offset > 0) [window addObject:hour];
     }
     return window.copy;
 }
@@ -109,9 +112,15 @@ static NSString *condition(NSNumber *code) {
     return age < 0 || age >= ZSRWeatherRefreshInterval;
 }
 
++ (BOOL)isObservationStale:(NSDate *)time now:(NSDate *)now {
+    if (![self isSameDay:time asDate:now]) return YES;
+    NSTimeInterval age = [now timeIntervalSinceDate:time];
+    return age < 0 || age >= ZSRObservationLifetime;
+}
+
 + (NSString *)summaryForData:(MyData *)data lastSuccess:(NSDate *)lastSuccess now:(NSDate *)now {
     if (!data.time) return @"暂无天气";
-    BOOL expired = ![self isSameDay:data.time asDate:now];
+    BOOL expired = [self isObservationStale:data.time now:now];
     NSString *state = expired ? @" · 缓存已过期" : ([self shouldRefreshSince:lastSuccess now:now] ? @" · 缓存" : @"");
     NSString *time = [self localTime:data.time format:expired ? @"M/d HH:mm" : @"HH:mm"];
     return [NSString stringWithFormat:@"%@° · 北京时间 %@%@", data.wendu, time, state];
@@ -157,41 +166,67 @@ static NSString *condition(NSNumber *code) {
     return [self isSameDay:date asDate:day] ? date : nil;
 }
 
+// Older caches can omit unit metadata. Never label a different unit as the one requested.
++ (BOOL)units:(NSDictionary *)units match:(NSDictionary<NSString *, NSString *> *)expected {
+    if (!units) return YES;
+    if (![units isKindOfClass:NSDictionary.class]) return NO;
+    for (NSString *key in expected) {
+        if (units[key] && ![units[key] isEqual:expected[key]]) return NO;
+    }
+    return YES;
+}
+
+static BOOL validWeatherCode(NSNumber *code) {
+    return inRange(code, 0, 99) && code.integerValue == code.doubleValue;
+}
+
 + (MyData *)parse:(id)json city:(NSString *)name {
     if (![json isKindOfClass:NSDictionary.class]) return nil;
     NSDictionary *now = json[@"current"], *daily = json[@"daily"];
     if (![now isKindOfClass:NSDictionary.class] || ![daily isKindOfClass:NSDictionary.class]) return nil;
+    if (![self units:json[@"current_units"] match:@{@"time":@"unixtime", @"temperature_2m":@"°C",
+             @"apparent_temperature":@"°C", @"relative_humidity_2m":@"%", @"wind_speed_10m":@"km/h",
+             @"wind_direction_10m":@"°"}] ||
+        ![self units:json[@"daily_units"] match:@{@"time":@"unixtime", @"temperature_2m_min":@"°C",
+             @"temperature_2m_max":@"°C", @"wind_speed_10m_max":@"km/h", @"wind_direction_10m_dominant":@"°",
+             @"precipitation_probability_max":@"%", @"sunrise":@"unixtime", @"sunset":@"unixtime"}]) return nil;
     NSArray *dates = daily[@"time"];
+    NSNumber *timestamp = inRange(number(now[@"time"]), 1, 253402300799.0);
+    NSNumber *temperature = inRange(number(now[@"temperature_2m"]), -100, 100);
+    NSNumber *currentCode = number(now[@"weather_code"]);
     if (![dates isKindOfClass:NSArray.class] || !dates.count || dates.count > 7 ||
-        !number(now[@"temperature_2m"]) || !number(now[@"weather_code"]) || !number(now[@"time"])) return nil;
+        !temperature || !validWeatherCode(currentCode) || !timestamp) return nil;
 
     MyData *data = [MyData new];
     data.city = name;
-    data.time = [NSDate dateWithTimeIntervalSince1970:[now[@"time"] doubleValue]];
-    NSNumber *currentCode = now[@"weather_code"];
+    data.time = [NSDate dateWithTimeIntervalSince1970:timestamp.doubleValue];
     data.conditions = condition(currentCode);
     // The WMO precipitation groups start at drizzle. Hourly probabilities
     // can come from a different model and be low even during a shower.
     data.hasPrecipitation = currentCode.integerValue >= 51 && ![data.conditions isEqual:@"未知"];
-    data.wendu = rounded(now[@"temperature_2m"]);
+    data.wendu = rounded(temperature);
     data.night = [number(now[@"is_day"]) isEqual:@0];
     data.currentFeelsLike = inRange(number(now[@"apparent_temperature"]), -150, 150);
     data.feelsLike = rounded(data.currentFeelsLike);
-    data.humidity = rounded(number(now[@"relative_humidity_2m"]));
+    data.humidity = rounded(inRange(number(now[@"relative_humidity_2m"]), 0, 100));
     NSString *wind = direction(number(now[@"wind_direction_10m"]));
-    data.wind = [NSString stringWithFormat:@"%@ %@ km/h", wind, rounded(number(now[@"wind_speed_10m"]))];
-    data.hours = [self parseHourly:json[@"hourly"]];
+    data.wind = [NSString stringWithFormat:@"%@ %@ km/h", wind, rounded(inRange(number(now[@"wind_speed_10m"]), 0, 500))];
+    BOOL hourlyUnits = [self units:json[@"hourly_units"] match:@{@"time":@"unixtime",
+        @"temperature_2m":@"°C", @"precipitation_probability":@"%"}];
+    data.hours = hourlyUnits ? [self parseHourly:json[@"hourly"]] : @[];
 
     NSMutableArray *forecast = [NSMutableArray array];
+    NSDate *expectedDay = [self.weatherCalendar startOfDayForDate:data.time];
     for (NSUInteger i = 0; i < dates.count; i++) {
         NSNumber *code = element(daily, @"weather_code", i);
-        NSNumber *low = element(daily, @"temperature_2m_min", i);
-        NSNumber *high = element(daily, @"temperature_2m_max", i);
+        NSNumber *low = inRange(element(daily, @"temperature_2m_min", i), -100, 100);
+        NSNumber *high = inRange(element(daily, @"temperature_2m_max", i), -100, 100);
         NSNumber *time = number(dates[i]);
-        if (!code || !low || !high || !time || low.doubleValue > high.doubleValue ||
-            (i && time.doubleValue <= [dates[i-1] doubleValue])) return nil;
+        if (!validWeatherCode(code) || !low || !high || !time || low.doubleValue > high.doubleValue ||
+            time.doubleValue != expectedDay.timeIntervalSince1970) return nil;
         ForecastPart *day = [ForecastPart new];
-        day.day = [NSDate dateWithTimeIntervalSince1970:time.doubleValue];
+        day.day = expectedDay;
+        expectedDay = [self nextMidnightAfter:expectedDay];
         day.type = condition(code);
         day.high = rounded(high);
         day.low = rounded(low);

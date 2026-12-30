@@ -17,7 +17,7 @@ static NSString *const selectedCity = @"weather.selectedID";
 @property (nonatomic, strong) NSMutableArray<ZSRPageView *> *pageViews;
 @property (nonatomic, strong) UIButton *editButton, *sources;
 @property (nonatomic, strong) CAGradientLayer *shade;
-@property (nonatomic, strong) NSTimer *hourTimer;
+@property (nonatomic, strong) NSTimer *refreshTimer, *daylightTimer;
 @end
 
 @implementation ZSRMainViewController
@@ -42,6 +42,10 @@ static NSString *const selectedCity = @"weather.selectedID";
         [self appendPage:area];
     }
     if (self.pageViews.count) [self activatePage:index];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(pageUpdated:)
+                                              name:ZSRPageViewDidUpdateNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(willResignActive:)
+                                              name:UIApplicationWillResignActiveNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(becameActive:)
                                               name:UIApplicationDidBecomeActiveNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(clockChanged:)
@@ -61,32 +65,66 @@ static NSString *const selectedCity = @"weather.selectedID";
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
-    [self.hourTimer invalidate];
+    [self stopTimers];
 }
 
-- (void)scheduleNextHour {
-    [self.hourTimer invalidate];
-    // Beijing uses whole UTC hours. Roll the visible 24-hour window while foregrounded.
-    NSTimeInterval seconds = NSDate.date.timeIntervalSince1970;
-    NSDate *nextHour = [NSDate dateWithTimeIntervalSince1970:(floor(seconds / 3600) + 1) * 3600];
+- (void)willResignActive:(NSNotification *)note {
+    [self stopTimers];
+}
+
+- (void)stopTimers {
+    [self.refreshTimer invalidate];
+    [self.daylightTimer invalidate];
+    self.refreshTimer = nil;
+    self.daylightTimer = nil;
+}
+
+- (ZSRPageView *)visiblePage {
+    if (self.navigationController.topViewController != self || !self.viewIfLoaded.window ||
+        UIApplication.sharedApplication.applicationState != UIApplicationStateActive ||
+        self.pageControl.currentPage >= self.pageViews.count) return nil;
+    return self.pageViews[self.pageControl.currentPage];
+}
+
+- (void)scheduleTimers {
+    [self.refreshTimer invalidate];
+    ZSRPageView *page = self.visiblePage;
+    if (!page) return;
     __weak typeof(self) weakSelf = self;
-    self.hourTimer = [[NSTimer alloc] initWithFireDate:nextHour interval:0 repeats:NO block:^(NSTimer *timer) {
+    NSDate *now = NSDate.date;
+    self.refreshTimer = [[NSTimer alloc] initWithFireDate:[page nextRefreshAfter:now] interval:0 repeats:NO block:^(NSTimer *timer) {
         [weakSelf clockChanged:nil];
     }];
-    [NSRunLoop.mainRunLoop addTimer:self.hourTimer forMode:NSRunLoopCommonModes];
+    [NSRunLoop.mainRunLoop addTimer:self.refreshTimer forMode:NSRunLoopCommonModes];
+
+    // Only redraw the sun locally. No polling, list reload, or scroll reset.
+    if (!self.daylightTimer) {
+        NSDate *minute = [NSDate dateWithTimeIntervalSince1970:(floor(now.timeIntervalSince1970 / 60) + 1) * 60];
+        self.daylightTimer = [[NSTimer alloc] initWithFireDate:minute interval:60 repeats:YES block:^(NSTimer *timer) {
+            [weakSelf.visiblePage updateDaylightAt:NSDate.date];
+        }];
+        self.daylightTimer.tolerance = 3;
+        [NSRunLoop.mainRunLoop addTimer:self.daylightTimer forMode:NSRunLoopCommonModes];
+    }
+}
+
+- (void)pageUpdated:(NSNotification *)note {
+    if (note.object != self.visiblePage) return;
+    // A completion can arrive just before the run loop delivers the other
+    // service's timer. Let that deadline fire before recalculating both.
+    if (self.refreshTimer.valid && self.refreshTimer.fireDate.timeIntervalSinceNow <= 0) return;
+    [self scheduleTimers];
 }
 
 - (void)clockChanged:(NSNotification *)note {
-    if (self.navigationController.topViewController != self || !self.pageViews.count) return;
-    [self scheduleNextHour];
-    if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive)
-        [self.pageViews[self.pageControl.currentPage] refreshIfNeeded];
+    if (note) [self stopTimers];
+    [self.visiblePage refreshIfNeeded];
+    [self scheduleTimers];
 }
 
 - (void)becameActive:(NSNotification *)note {
-    if (self.navigationController.topViewController != self || !self.pageViews.count) return;
-    [self scheduleNextHour];
-    [self.pageViews[self.pageControl.currentPage] refreshOnActivation];
+    [self.visiblePage refreshOnActivation];
+    [self scheduleTimers];
 }
 
 - (UIStatusBarStyle)preferredStatusBarStyle {
@@ -210,6 +248,7 @@ static NSString *const selectedCity = @"weather.selectedID";
     [NSUserDefaults.standardUserDefaults setObject:self.cityIDs forKey:savedCities];
     [NSUserDefaults.standardUserDefaults setObject:page.area.areaid forKey:selectedCity];
     [page refreshIfNeeded];
+    [self scheduleTimers];
 }
 
 - (void)pageChanged:(UIPageControl *)page {
