@@ -1,2 +1,39 @@
-https://itunes.apple.com/us/app/id1135329500?&mt=8
-天气应用: 通过AFN抓取JSON数据，将其解析显示在界面上，实现了定位功能 可以选择中国大陆所有县、区级城市的城市的天气
+# 小猪天气
+
+iPhone 天气应用，基于原 Objective-C / UIKit 工程维护。[商店记录](https://apps.apple.com/app/id1135329500)沿用原来的 Apple ID。首次启动可直接点城市，也可以输入中文、拼音搜索。下拉刷新当前城市，左右滑动切换，右下角管理城市。长时间未更新时请留意页面上的北京时间和缓存提示。
+
+## 用 Xcode 运行
+
+打开 [weather.xcodeproj](weather/weather.xcodeproj)，选择 `weather` scheme 和 iPhone 模拟器即可运行。最低 iOS 15，测试目标需要 iOS 17 或更高版本。不需要安装 CocoaPods、配置 API Key 或启动后端。
+
+| 配置 | 应用标识 | 用途 |
+| --- | --- | --- |
+| Debug | `com.zhang.myweather.Repair` | 小猪天气·测试，独立安装 |
+| Release | `com.zhang.myweather` | 小猪天气，与商店版共用安装位置 |
+
+真机签名需要选择自己的开发团队和可用标识。保留旧版时请勿在手机上运行默认 Release 配置。若要在独立标识上验证优化构建，可在命令行给 Release 指定 `PRODUCT_BUNDLE_IDENTIFIER=com.zhang.myweather.Repair` 和 `APP_DISPLAY_NAME=小猪天气·测试`。签名、描述文件和设备标识不应提交到仓库。
+
+## 数据与网络
+
+- [ZSRHttpTool](weather/weather/Tool/ZSRHttpTool.m) 使用系统 URLSession 走 HTTPS。首次联网时等待系统授权，单次请求的资源超时为 20 秒。失败后可以点按重试，刷新失败会保留上次成功的数据并标明缓存。
+- [WeatherData](weather/weather/model/WeatherData.m) 分别解析当前天气和逐日预报，按北京时间显示。降水百分比是当天最大降水概率，温度单位为摄氏度，逐日风速为当天最大值。缺失的降水概率不按 0% 显示。旧接口专有的感冒提示与空气质量字段未沿用。
+- [ZSRArea](weather/weather/model/ZSRArea.m) 用地区编号区分同名城市。收藏与当前页保存在应用偏好中，天气缓存按编号分开。旧版升级时尝试从 `localDicts.plist` 恢复名字唯一的城市。若旧缓存已清理或地名有歧义，需要重新选择。旧缓存原文件不会被覆盖。
+- 点按定位后，应用在本机根据大致位置推荐附近城市，需要用户确认。只向天气服务发送所选城市的参考坐标。服务方可收到 IP 和请求网址，详见[服务条款与隐私说明](https://open-meteo.com/en/terms)。
+
+## 测试
+
+在仓库根目录执行。先用 `xcrun simctl list devices available` 选择专用模拟器，再将其 UDID 赋给环境变量 `SIM_ID`。
+
+```sh
+python3 Tools/check-areas.py
+xcodebuild -project weather/weather.xcodeproj -scheme weather \
+  -destination "platform=iOS Simulator,id=$SIM_ID" -parallel-testing-enabled NO test
+```
+
+单元测试覆盖重名地区、搜索、旧收藏迁移、异常响应、断网重试、缓存保护和联网等待。UI 测试使用独立测试包和真实天气接口，会添加深圳、搜索并移除北京。需要联网，若系统提示请先选择允许的网络范围。仅运行离线单测时在命令末尾追加 `-only-testing:weatherTests`。
+
+## 来源与使用范围
+
+天气数据来自 [Open-Meteo](https://open-meteo.com/) 的[预报接口](https://open-meteo.com/en/docs)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 标注来源，天气代码转成中文，数值取整。项目使用免费端点，限符合[非商业条件和调用限额](https://open-meteo.com/en/terms)的用途。引入收费、广告、订阅或规模化分发前须重新核对服务条件。
+
+[地区坐标表](weather/weather/Coordinates.json)对应原版 [area.plist](weather/weather/area.plist) 内的 2,565 个编号。主要依据 [GeoNames](https://www.geonames.org/export/) 地名数据（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）按省份和地名匹配、筛选和取整。部分旧站名另参考[中国气象数据网](https://image.data.cma.cn/static/doc/A/A.0012.0001/SURF_CHN_MUL_HOR_STATION.pdf)、[NOAA NCEI](https://www.ncei.noaa.gov/pub/data/noaa/isd-history.csv)、[莫索湾沙漠研究站](https://egi.cas.cn/ywgcz2020/mswsmyjz_164353/)、[Marine Regions](https://www.marineregions.org/gazetteer.php?id=5834&p=details) 等公开资料。历史站点、岛礁和行政区域使用代表位置或附近地理点，未逐站实测。原表不代表最新行政区划。天气属于数值预报，实际情况可能有差异。

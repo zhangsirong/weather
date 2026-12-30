@@ -1,28 +1,74 @@
-//
-//  ZSRHttpTool.m
-//  weather
-//
-//  Created by hp on 6/29/16.
-//  Copyright © 2016 hp. All rights reserved.
-//
-
 #import "ZSRHttpTool.h"
-#import "AFNetworking.h"
 #import "WeatherData.h"
-#import "MJExtension.h"
+#import "ZSRArea.h"
+#import "MyData.h"
+
 @implementation ZSRHttpTool
 
-+(void)requestDataWithCity:(NSString *)city success:(void (^)(NSURLSessionDataTask * _Nonnull task, id _Nullable data))success failure:(void (^)(NSURLSessionDataTask * _Nullable task, NSError * _Nonnull error))failure{
-    NSString *URLString = @"http://wthrcdn.etouch.cn/weather_mini";
-    NSMutableDictionary *dict = [NSMutableDictionary dictionaryWithCapacity:1];
-    dict[@"city"] = city;
-    AFHTTPSessionManager *httpManager = [AFHTTPSessionManager manager];
-    httpManager.responseSerializer = [AFJSONResponseSerializer serializer];
-    httpManager.responseSerializer = [AFHTTPResponseSerializer serializer];
++ (NSURLSession *)session {
+    static NSURLSession *session;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSURLSessionConfiguration *config = NSURLSessionConfiguration.ephemeralSessionConfiguration;
+        // On first use iOS can keep the link unavailable while asking for wireless access.
+        config.waitsForConnectivity = YES;
+        config.timeoutIntervalForResource = 20;
+        config.URLCache = nil;
+        config.HTTPShouldSetCookies = NO;
+        session = [NSURLSession sessionWithConfiguration:config];
+    });
+    return session;
+}
 
-    NSURLSessionDataTask * task = [httpManager GET:URLString parameters:dict progress:^(NSProgress * _Nonnull downloadProgress) {
++ (NSURL *)cacheURL:(ZSRArea *)area {
+    NSURL *dir = [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
+    return [dir URLByAppendingPathComponent:[NSString stringWithFormat:@"forecast-%@.json", area.areaid]];
+}
 
-    } success:success failure:failure];
++ (MyData *)cachedWeatherForArea:(ZSRArea *)area {
+    NSData *bytes = [NSData dataWithContentsOfURL:[self cacheURL:area]];
+    if (!bytes) return nil;
+    return [WeatherData parse:[NSJSONSerialization JSONObjectWithData:bytes options:0 error:nil] city:area.namecn];
+}
+
++ (void)removeCacheForArea:(ZSRArea *)area {
+    [NSFileManager.defaultManager removeItemAtURL:[self cacheURL:area] error:nil];
+}
+
++ (NSString *)messageForError:(NSError *)error status:(NSInteger)status {
+    if ([error.domain isEqual:NSURLErrorDomain]) {
+        switch (error.code) {
+            case NSURLErrorNotConnectedToInternet:
+            case NSURLErrorDataNotAllowed:
+            case NSURLErrorNetworkConnectionLost: return @"网络不可用，请检查联网权限";
+            case NSURLErrorTimedOut: return @"请求超时，请重试";
+            default: return @"暂时无法连接天气服务";
+        }
+    }
+    if (status == 429) return @"请求较多，请稍后刷新";
+    if (status != 200) return @"天气服务暂时不可用";
+    return @"天气数据不完整，请重试";
+}
+
++ (NSURLSessionDataTask *)requestArea:(ZSRArea *)area completion:(void (^)(MyData *, NSString *))completion {
+    NSURLRequest *request = [NSURLRequest requestWithURL:area.forecastURL
+                                            cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                        timeoutInterval:15];
+    NSURLSessionDataTask *task = [self.session dataTaskWithRequest:request
+        completionHandler:^(NSData *bytes, NSURLResponse *response, NSError *error) {
+        NSInteger status = [(NSHTTPURLResponse *)response statusCode];
+        MyData *weather = nil;
+        if (!error && status == 200 && bytes.length) {
+            id json = [NSJSONSerialization JSONObjectWithData:bytes options:0 error:nil];
+            weather = [WeatherData parse:json city:area.namecn];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (error.code == NSURLErrorCancelled) return;
+            if (weather) [bytes writeToURL:[self cacheURL:area] atomically:YES];
+            completion(weather, weather ? nil : [self messageForError:error status:status]);
+        });
+    }];
     [task resume];
+    return task;
 }
 @end

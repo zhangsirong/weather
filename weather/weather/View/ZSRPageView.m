@@ -1,124 +1,110 @@
-//
-//  ZSRPageView.m
-//  weather
-//
-//  Created by hp on 6/27/16.
-//  Copyright © 2016 hp. All rights reserved.
-//
-
 #import "ZSRPageView.h"
 #import "ZSRTadayViewCell.h"
 #import "ZSRWeatherCell.h"
 #import "MyData.h"
+#import "ZSRArea.h"
 #import "ZSRTadayManage.h"
-#import "AFNetworking.h"
-#import "WeatherData.h"
-#import "MJExtension.h"
-#import "ZSRTadayViewCell.h"
-#import "ZSRTadayModel.h"
-#import "MJRefresh.h"
+#import "ZSRHttpTool.h"
 
-@interface ZSRPageView()<UITableViewDataSource,UITableViewDelegate>
-
-@property (nonatomic, strong) NSArray *forecasts;
-@property (nonatomic, strong) ZSRTadayModel *tadayModels;
-
+@interface ZSRPageView () <UITableViewDataSource,UITableViewDelegate>
+@property (nonatomic, strong) UITableView *tableView;
+@property (nonatomic, strong) MyData *mydata;
+@property (nonatomic, strong) UIButton *status;
+@property (nonatomic, strong) NSURLSessionDataTask *request;
+@property (nonatomic, strong) NSDate *lastSuccess;
 @end
 
 @implementation ZSRPageView
-
--(instancetype)initWithFrame:(CGRect)frame{
-    if (self = [super initWithFrame:frame]) {
-        [self setupSubViews];
+- (instancetype)initWithArea:(ZSRArea *)area {
+    if ((self = [super initWithFrame:CGRectZero])) {
+        _area = area;
+        _mydata = [ZSRHttpTool cachedWeatherForArea:area];
+        _tableView = [UITableView new];
+        _tableView.backgroundColor = UIColor.clearColor;
+        _tableView.delegate = self;
+        _tableView.dataSource = self;
+        _tableView.separatorColor = [UIColor colorWithWhite:1 alpha:0.2];
+        _tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+        _tableView.showsVerticalScrollIndicator = NO;
+        _tableView.refreshControl = [UIRefreshControl new];
+        _tableView.refreshControl.tintColor = UIColor.whiteColor;
+        [_tableView.refreshControl addTarget:self action:@selector(refresh) forControlEvents:UIControlEventValueChanged];
+        [self addSubview:_tableView];
+        _status = [UIButton buttonWithType:UIButtonTypeSystem];
+        _status.tintColor = UIColor.whiteColor;
+        _status.titleLabel.numberOfLines = 0;
+        _status.titleLabel.textAlignment = NSTextAlignmentCenter;
+        _status.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+        [_status addTarget:self action:@selector(refresh) forControlEvents:UIControlEventTouchUpInside];
+        [self addSubview:_status];
+        [self showStatus:_mydata ? @"已缓存" : @"正在获取天气…" retry:NO];
     }
     return self;
 }
 
--(instancetype)initWithCity:(NSString *)city{
-    
-    if (self = [self initWithFrame:CGRectMake(0, 0, ScreenW, ScreenH)]) {
-        self.city = city;
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat h = self.status.hidden ? 0 : (self.mydata ? 54 : self.bounds.size.height);
+    self.status.frame = CGRectMake(12, 0, self.bounds.size.width - 24, h);
+    self.tableView.frame = CGRectMake(0, h, self.bounds.size.width, MAX(0,self.bounds.size.height - h));
+}
+
+- (void)showStatus:(NSString *)text retry:(BOOL)retry {
+    self.status.userInteractionEnabled = retry;
+    self.status.hidden = !text;
+    if (text) {
+        NSString *title = self.mydata ? text : [NSString stringWithFormat:@"%@\n\n%@", self.area.namecn,text];
+        [self.status setTitle:title forState:UIControlStateNormal];
     }
-    return self;
+    [self setNeedsLayout];
 }
 
-- (instancetype)init
-{
-    
-  return [self initWithFrame:CGRectMake(0, 0, ScreenW, ScreenH)];
+- (void)refreshIfNeeded {
+    if (!self.lastSuccess || self.lastSuccess.timeIntervalSinceNow <= -600) [self refresh];
 }
 
-
--(NSArray *)forecasts{
-    
-    if (_forecasts == nil) {
-        _forecasts = [[NSArray alloc] init];
-    }
-    return _forecasts;
-}
-
--(void)setupSubViews{
-
-    UITableView *tableView = [[UITableView alloc] init];
-    tableView.backgroundColor = [UIColor clearColor];
-    tableView.delegate = self;
-    tableView.dataSource = self;
-    tableView.separatorColor = [UIColor colorWithWhite:1 alpha:0.2];
-    tableView.pagingEnabled = YES;
-    tableView.mj_header = [MJRefreshNormalHeader headerWithRefreshingBlock:^{
-        [[NSNotificationCenter defaultCenter] postNotificationName:@"loadMoreData" object:nil];
+- (void)refresh {
+    if (self.request) return;
+    [self showStatus:self.mydata ? @"正在更新 · 当前为缓存" : @"正在获取天气…" retry:NO];
+    __weak typeof(self) weakSelf = self;
+    self.request = [ZSRHttpTool requestArea:self.area completion:^(MyData *data, NSString *error) {
+        typeof(self) self = weakSelf;
+        if (!self) return;
+        self.request = nil;
+        [self.tableView.refreshControl endRefreshing];
+        if (data) {
+            self.mydata = data;
+            self.lastSuccess = NSDate.date;
+            [self showStatus:nil retry:NO];
+            [self.tableView reloadData];
+        } else {
+            NSString *message = [NSString stringWithFormat:@"%@\n%@点按重试",error,self.mydata ? @"正在显示缓存 · " : @""];
+            [self showStatus:message retry:YES];
+        }
     }];
-    tableView.showsVerticalScrollIndicator = NO;
-    if (@available(iOS 11.0, *)) {
-        tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-    }
-    self.tableView = tableView;
-    [self addSubview:tableView];
 }
 
--(void)layoutSubviews{
-    self.tableView.frame = CGRectMake(0, 0, ScreenW, ScreenH  - 44);
+- (void)cancel {
+    [self.request cancel];
+    self.request = nil;
 }
 
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return self.mydata ? self.mydata.forecast.count + 1 : 0;
+}
 
-
--(UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
-{
-    if (indexPath.row == 0) {
-        ZSRTadayViewCell *tadayCell = [ZSRTadayViewCell tadayCellWithTableView:tableView];
-        tadayCell.model = self.tadayModels;
-        return tadayCell;
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    if (!indexPath.row) {
+        ZSRTadayViewCell *cell = [ZSRTadayViewCell tadayCellWithTableView:tableView];
+        cell.model = [ZSRTadayManage tadayWeatherWithMyData:self.mydata];
+        return cell;
     }
     ZSRWeatherCell *cell = [ZSRWeatherCell weatherCellWithTableView:tableView];
-    cell.forecastPartModel = self.forecasts[indexPath.row - 1];
+    cell.forecastPartModel = self.mydata.forecast[indexPath.row - 1];
     return cell;
 }
 
--(NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section{
-    return self.forecasts.count + 1 ;
-}
-
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return 1;
-}
-
-- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath{
-    if (indexPath.section == 0 &&indexPath.row ==0) {
-        return ScreenH/2;
-    }else{
-            return 70;
-    }
-}
-
--(void)setMydata:(MyData *)mydata
-{
-    _mydata = mydata;
-    self.forecasts = mydata.forecast;
-    self.tadayModels = [ZSRTadayManage tadayWeatherWithMyData:mydata];
-    
-}
-
--(void)setCity:(NSString *)city{
-    _city = city;
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
+    return indexPath.row ? 60 : 238;
 }
 @end

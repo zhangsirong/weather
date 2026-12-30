@@ -7,8 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		187EA01C2B0433E4D94A7327 /* libPods-weather.a in Frameworks */ = {isa = PBXBuildFile; fileRef = E7976074C81FA8D3204617A3 /* libPods-weather.a */; };
-		1F11DA411D9FBD36002DEBD7 /* Storyboard.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 1F11DA3F1D9FBD36002DEBD7 /* Storyboard.storyboard */; };
 		E607A9931D1BE27E005713DC /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = E607A9921D1BE27E005713DC /* main.m */; };
 		E607A9961D1BE27E005713DC /* AppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = E607A9951D1BE27E005713DC /* AppDelegate.m */; };
 		E607A99E1D1BE27E005713DC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E607A99D1D1BE27E005713DC /* Assets.xcassets */; };
@@ -24,7 +22,6 @@
 		E68EBB8F1D26820400C02E6E /* Yesterday.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB731D26820400C02E6E /* Yesterday.m */; };
 		E68EBB901D26820400C02E6E /* ZSRArea.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB751D26820400C02E6E /* ZSRArea.m */; };
 		E68EBB911D26820400C02E6E /* ZSRTadayModel.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB771D26820400C02E6E /* ZSRTadayModel.m */; };
-		E68EBB921D26820400C02E6E /* MBProgressHUD+ZSR.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB7A1D26820400C02E6E /* MBProgressHUD+ZSR.m */; };
 		E68EBB931D26820400C02E6E /* ZSRHttpTool.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB7C1D26820400C02E6E /* ZSRHttpTool.m */; };
 		E68EBB941D26820400C02E6E /* ZSRTadayManage.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB7E1D26820400C02E6E /* ZSRTadayManage.m */; };
 		E68EBB951D26820400C02E6E /* ZSRCityView.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB811D26820400C02E6E /* ZSRCityView.m */; };
@@ -55,8 +52,9 @@
 		E68EBBCB1D2682E100C02E6E /* tstorm1.png in Resources */ = {isa = PBXBuildFile; fileRef = E68EBBB11D2682E100C02E6E /* tstorm1.png */; };
 		E68EBBCC1D2682E100C02E6E /* tstorm2.png in Resources */ = {isa = PBXBuildFile; fileRef = E68EBBB21D2682E100C02E6E /* tstorm2.png */; };
 		E68EBBCD1D2682E100C02E6E /* tstorm3.png in Resources */ = {isa = PBXBuildFile; fileRef = E68EBBB31D2682E100C02E6E /* tstorm3.png */; };
-		E6CF56021D1C1C4E001C75BC /* Foundation+Log.m in Sources */ = {isa = PBXBuildFile; fileRef = E6CF56011D1C1C4E001C75BC /* Foundation+Log.m */; };
 		E6E0C47D1D1D112100888F44 /* area.plist in Resources */ = {isa = PBXBuildFile; fileRef = E6E0C47C1D1D112100888F44 /* area.plist */; };
+		B01A9F000000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B01A9E000000000000000001 /* PrivacyInfo.xcprivacy */; };
+		B01A9F000000000000000000 /* Coordinates.json in Resources */ = {isa = PBXBuildFile; fileRef = B01A9E000000000000000000 /* Coordinates.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -79,9 +77,7 @@
 /* Begin PBXFileReference section */
 		1F11DA401D9FBD36002DEBD7 /* en */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = en; path = weather/en.lproj/Storyboard.storyboard; sourceTree = "<group>"; };
 		1F11DA421D9FBD5B002DEBD7 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = "zh-Hans"; path = "weather/zh-Hans.lproj/Storyboard.storyboard"; sourceTree = "<group>"; };
-		CEA25C0847F5039E1694C5E1 /* Pods-weather.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-weather.debug.xcconfig"; path = "Pods/Target Support Files/Pods-weather/Pods-weather.debug.xcconfig"; sourceTree = "<group>"; };
-		D220AA87D600FA11A299D938 /* Pods-weather.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-weather.release.xcconfig"; path = "Pods/Target Support Files/Pods-weather/Pods-weather.release.xcconfig"; sourceTree = "<group>"; };
-		E607A98E1D1BE27E005713DC /* 小猪天气.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "小猪天气.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E607A98E1D1BE27E005713DC /* weather.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "weather.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		E607A9921D1BE27E005713DC /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
 		E607A9941D1BE27E005713DC /* AppDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AppDelegate.h; sourceTree = "<group>"; };
 		E607A9951D1BE27E005713DC /* AppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AppDelegate.m; sourceTree = "<group>"; };
@@ -93,7 +89,6 @@
 		E607A9B21D1BE27E005713DC /* weatherUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = weatherUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E607A9B61D1BE27E005713DC /* weatherUITests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = weatherUITests.m; sourceTree = "<group>"; };
 		E607A9B81D1BE27E005713DC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		E64C67051D251FEB0056C9A9 /* PrefixHeader.pch */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PrefixHeader.pch; sourceTree = "<group>"; };
 		E68EBB631D26820400C02E6E /* ZSRAddCityController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ZSRAddCityController.h; sourceTree = "<group>"; };
 		E68EBB641D26820400C02E6E /* ZSRAddCityController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ZSRAddCityController.m; sourceTree = "<group>"; };
 		E68EBB651D26820400C02E6E /* ZSREditController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ZSREditController.h; sourceTree = "<group>"; };
@@ -114,8 +109,6 @@
 		E68EBB751D26820400C02E6E /* ZSRArea.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ZSRArea.m; sourceTree = "<group>"; };
 		E68EBB761D26820400C02E6E /* ZSRTadayModel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ZSRTadayModel.h; sourceTree = "<group>"; };
 		E68EBB771D26820400C02E6E /* ZSRTadayModel.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ZSRTadayModel.m; sourceTree = "<group>"; };
-		E68EBB791D26820400C02E6E /* MBProgressHUD+ZSR.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "MBProgressHUD+ZSR.h"; sourceTree = "<group>"; };
-		E68EBB7A1D26820400C02E6E /* MBProgressHUD+ZSR.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "MBProgressHUD+ZSR.m"; sourceTree = "<group>"; };
 		E68EBB7B1D26820400C02E6E /* ZSRHttpTool.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ZSRHttpTool.h; sourceTree = "<group>"; };
 		E68EBB7C1D26820400C02E6E /* ZSRHttpTool.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ZSRHttpTool.m; sourceTree = "<group>"; };
 		E68EBB7D1D26820400C02E6E /* ZSRTadayManage.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ZSRTadayManage.h; sourceTree = "<group>"; };
@@ -155,7 +148,8 @@
 		E6CF56011D1C1C4E001C75BC /* Foundation+Log.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = "Foundation+Log.m"; sourceTree = "<group>"; };
 		E6CF56031D1C1C82001C75BC /* Foundation+Log.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Foundation+Log.h"; sourceTree = "<group>"; };
 		E6E0C47C1D1D112100888F44 /* area.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = area.plist; sourceTree = "<group>"; };
-		E7976074C81FA8D3204617A3 /* libPods-weather.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-weather.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B01A9E000000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		B01A9E000000000000000000 /* Coordinates.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = Coordinates.json; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -163,7 +157,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				187EA01C2B0433E4D94A7327 /* libPods-weather.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -184,19 +177,9 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		8A1AF641B2BDC4C106C62FCA /* Pods */ = {
-			isa = PBXGroup;
-			children = (
-				CEA25C0847F5039E1694C5E1 /* Pods-weather.debug.xcconfig */,
-				D220AA87D600FA11A299D938 /* Pods-weather.release.xcconfig */,
-			);
-			name = Pods;
-			sourceTree = "<group>";
-		};
 		B8E3F3E84779775070473CBD /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				E7976074C81FA8D3204617A3 /* libPods-weather.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -209,7 +192,6 @@
 				E607A9AA1D1BE27E005713DC /* weatherTests */,
 				E607A9B51D1BE27E005713DC /* weatherUITests */,
 				E607A98F1D1BE27E005713DC /* Products */,
-				8A1AF641B2BDC4C106C62FCA /* Pods */,
 				B8E3F3E84779775070473CBD /* Frameworks */,
 			);
 			sourceTree = "<group>";
@@ -217,7 +199,7 @@
 		E607A98F1D1BE27E005713DC /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				E607A98E1D1BE27E005713DC /* 小猪天气.app */,
+				E607A98E1D1BE27E005713DC /* weather.app */,
 				E607A9A71D1BE27E005713DC /* weatherTests.xctest */,
 				E607A9B21D1BE27E005713DC /* weatherUITests.xctest */,
 			);
@@ -238,6 +220,8 @@
 				E607A9951D1BE27E005713DC /* AppDelegate.m */,
 				E607A99D1D1BE27E005713DC /* Assets.xcassets */,
 				E6E0C47C1D1D112100888F44 /* area.plist */,
+				B01A9E000000000000000001 /* PrivacyInfo.xcprivacy */,
+				B01A9E000000000000000000 /* Coordinates.json */,
 				E607A9A21D1BE27E005713DC /* Info.plist */,
 				E607A9911D1BE27E005713DC /* Supporting Files */,
 			);
@@ -247,7 +231,6 @@
 		E607A9911D1BE27E005713DC /* Supporting Files */ = {
 			isa = PBXGroup;
 			children = (
-				E64C67051D251FEB0056C9A9 /* PrefixHeader.pch */,
 				E607A9921D1BE27E005713DC /* main.m */,
 			);
 			name = "Supporting Files";
@@ -308,8 +291,6 @@
 		E68EBB781D26820400C02E6E /* Tool */ = {
 			isa = PBXGroup;
 			children = (
-				E68EBB791D26820400C02E6E /* MBProgressHUD+ZSR.h */,
-				E68EBB7A1D26820400C02E6E /* MBProgressHUD+ZSR.m */,
 				E68EBB7B1D26820400C02E6E /* ZSRHttpTool.h */,
 				E68EBB7C1D26820400C02E6E /* ZSRHttpTool.m */,
 				E68EBB7D1D26820400C02E6E /* ZSRTadayManage.h */,
@@ -371,12 +352,9 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = E607A9BB1D1BE27E005713DC /* Build configuration list for PBXNativeTarget "weather" */;
 			buildPhases = (
-				FD3C8955F2DD61766C50F63F /* [CP] Check Pods Manifest.lock */,
 				E607A98A1D1BE27E005713DC /* Sources */,
 				E607A98B1D1BE27E005713DC /* Frameworks */,
 				E607A98C1D1BE27E005713DC /* Resources */,
-				8F953E30757716331F357056 /* [CP] Embed Pods Frameworks */,
-				9954C6BD43F1397213EA5E8E /* [CP] Copy Pods Resources */,
 			);
 			buildRules = (
 			);
@@ -384,7 +362,7 @@
 			);
 			name = weather;
 			productName = weather;
-			productReference = E607A98E1D1BE27E005713DC /* 小猪天气.app */;
+			productReference = E607A98E1D1BE27E005713DC /* weather.app */;
 			productType = "com.apple.product-type.application";
 		};
 		E607A9A61D1BE27E005713DC /* weatherTests */ = {
@@ -439,19 +417,17 @@
 					};
 					E607A9A61D1BE27E005713DC = {
 						CreatedOnToolsVersion = 7.3.1;
-						DevelopmentTeam = FJG6A73NSQ;
 						TestTargetID = E607A98D1D1BE27E005713DC;
 					};
 					E607A9B11D1BE27E005713DC = {
 						CreatedOnToolsVersion = 7.3.1;
-						DevelopmentTeam = FJG6A73NSQ;
 						TestTargetID = E607A98D1D1BE27E005713DC;
 					};
 				};
 			};
 			buildConfigurationList = E607A9891D1BE27E005713DC /* Build configuration list for PBXProject "weather" */;
 			compatibilityVersion = "Xcode 3.2";
-			developmentRegion = English;
+			developmentRegion = "zh-Hans";
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
@@ -485,6 +461,8 @@
 				E68EBBC21D2682E100C02E6E /* shower2.png in Resources */,
 				E68EBBC01D2682E100C02E6E /* overcast.png in Resources */,
 				E6E0C47D1D1D112100888F44 /* area.plist in Resources */,
+				B01A9F000000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
+				B01A9F000000000000000000 /* Coordinates.json in Resources */,
 				E68EBBC11D2682E100C02E6E /* shower1.png in Resources */,
 				E68EBBB91D2682E100C02E6E /* cloudy3.png in Resources */,
 				E68EBBCB1D2682E100C02E6E /* tstorm1.png in Resources */,
@@ -495,7 +473,6 @@
 				E68EBBCC1D2682E100C02E6E /* tstorm2.png in Resources */,
 				E68EBBB81D2682E100C02E6E /* cloudy2.png in Resources */,
 				E68EBBC61D2682E100C02E6E /* snow2.png in Resources */,
-				1F11DA411D9FBD36002DEBD7 /* Storyboard.storyboard in Resources */,
 				E68EBBCD1D2682E100C02E6E /* tstorm3.png in Resources */,
 				E68EBBC31D2682E100C02E6E /* shower3.png in Resources */,
 				E68EBBC91D2682E100C02E6E /* snow5.png in Resources */,
@@ -521,54 +498,6 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
-/* Begin PBXShellScriptBuildPhase section */
-		8F953E30757716331F357056 /* [CP] Embed Pods Frameworks */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-			);
-			name = "[CP] Embed Pods Frameworks";
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${SRCROOT}/Pods/Target Support Files/Pods-weather/Pods-weather-frameworks.sh\"\n";
-			showEnvVarsInLog = 0;
-		};
-		9954C6BD43F1397213EA5E8E /* [CP] Copy Pods Resources */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-			);
-			name = "[CP] Copy Pods Resources";
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${SRCROOT}/Pods/Target Support Files/Pods-weather/Pods-weather-resources.sh\"\n";
-			showEnvVarsInLog = 0;
-		};
-		FD3C8955F2DD61766C50F63F /* [CP] Check Pods Manifest.lock */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-			);
-			name = "[CP] Check Pods Manifest.lock";
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n";
-			showEnvVarsInLog = 0;
-		};
-/* End PBXShellScriptBuildPhase section */
-
 /* Begin PBXSourcesBuildPhase section */
 		E607A98A1D1BE27E005713DC /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -584,14 +513,12 @@
 				E68EBB8D1D26820400C02E6E /* MyData.m in Sources */,
 				E68EBB941D26820400C02E6E /* ZSRTadayManage.m in Sources */,
 				E68EBB891D26820400C02E6E /* ZSREditController.m in Sources */,
-				E68EBB921D26820400C02E6E /* MBProgressHUD+ZSR.m in Sources */,
 				E68EBB951D26820400C02E6E /* ZSRCityView.m in Sources */,
 				E68EBB911D26820400C02E6E /* ZSRTadayModel.m in Sources */,
 				E607A9931D1BE27E005713DC /* main.m in Sources */,
 				E68EBB8F1D26820400C02E6E /* Yesterday.m in Sources */,
 				E68EBB931D26820400C02E6E /* ZSRHttpTool.m in Sources */,
 				E68EBB881D26820400C02E6E /* ZSRAddCityController.m in Sources */,
-				E6CF56021D1C1C4E001C75BC /* Foundation+Log.m in Sources */,
 				E68EBB8C1D26820400C02E6E /* ForecastPart.m in Sources */,
 				E68EBB971D26820400C02E6E /* ZSRTadayViewCell.m in Sources */,
 			);
@@ -660,8 +587,6 @@
 				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGN_IDENTITY = "iPhone Distribution: SiRong Zhang (EC87CRQ8DS)";
-				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Distribution";
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -680,10 +605,9 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
-				PROVISIONING_PROFILE = "a1498fc0-1348-4f14-bc3a-2953b5f68e70";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -708,7 +632,6 @@
 				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Distribution: SiRong Zhang (EC87CRQ8DS)";
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -721,9 +644,8 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
-				PROVISIONING_PROFILE = "a1498fc0-1348-4f14-bc3a-2953b5f68e70";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;
@@ -732,46 +654,36 @@
 		};
 		E607A9BC1D1BE27E005713DC /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = CEA25C0847F5039E1694C5E1 /* Pods-weather.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = EC87CRQ8DS;
-				GCC_PRECOMPILE_PREFIX_HEADER = YES;
-				GCC_PREFIX_HEADER = "${SRCROOT}/weather/PrefixHeader.pch";
 				INFOPLIST_FILE = weather/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather;
-				PRODUCT_NAME = "小猪天气";
-				PROVISIONING_PROFILE = "";
-				PROVISIONING_PROFILE_SPECIFIER = "";
+				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather.Repair;
+				APP_DISPLAY_NAME = "小猪天气·测试";
+				MARKETING_VERSION = 1.1.0;
+				CURRENT_PROJECT_VERSION = 2;
+				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
 		E607A9BD1D1BE27E005713DC /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = D220AA87D600FA11A299D938 /* Pods-weather.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = EC87CRQ8DS;
-				GCC_PRECOMPILE_PREFIX_HEADER = YES;
-				GCC_PREFIX_HEADER = "${SRCROOT}/weather/PrefixHeader.pch";
 				INFOPLIST_FILE = weather/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 9.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather;
-				PRODUCT_NAME = "小猪天气";
-				PROVISIONING_PROFILE = "";
-				PROVISIONING_PROFILE_SPECIFIER = "";
+				APP_DISPLAY_NAME = "小猪天气";
+				MARKETING_VERSION = 1.1.0;
+				CURRENT_PROJECT_VERSION = 2;
+				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
@@ -780,7 +692,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/weather/**";
 				INFOPLIST_FILE = weatherTests/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.weatherTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -792,7 +706,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/weather/**";
 				INFOPLIST_FILE = weatherTests/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.weatherTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -804,6 +720,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				INFOPLIST_FILE = weatherUITests/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.weatherUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -815,6 +732,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				INFOPLIST_FILE = weatherUITests/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.weatherUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";

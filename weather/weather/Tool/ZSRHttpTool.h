@@ -1,14 +1,10 @@
-//
-//  ZSRHttpTool.h
-//  weather
-//
-//  Created by hp on 6/29/16.
-//  Copyright © 2016 hp. All rights reserved.
-//
-
 #import <Foundation/Foundation.h>
+@class ZSRArea, MyData;
 
 @interface ZSRHttpTool : NSObject
-
-+(void)requestDataWithCity:(NSString *)city success:(void (^)(NSURLSessionDataTask * _Nonnull task, id _Nullable data))success failure:(void (^)(NSURLSessionDataTask * _Nullable task, NSError * _Nonnull error))failure;
++ (NSURLSession *)session;
++ (NSURLSessionDataTask *)requestArea:(ZSRArea *)area completion:(void (^)(MyData *, NSString *))completion;
++ (MyData *)cachedWeatherForArea:(ZSRArea *)area;
++ (void)removeCacheForArea:(ZSRArea *)area;
++ (NSString *)messageForError:(NSError *)error status:(NSInteger)status;
 @end

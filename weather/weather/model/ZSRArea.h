@@ -23,6 +23,13 @@
 - (instancetype)initWithDict:(NSDictionary *)dict;
 + (instancetype)areaWithDict:(NSDictionary *)dict;
 
-+ (NSArray *)areaList;
+@property (nonatomic) double latitude;
+@property (nonatomic) double longitude;
+@property (nonatomic, readonly) NSURL *forecastURL;
 
++ (NSArray<ZSRArea *> *)areaList;
++ (ZSRArea *)areaForID:(NSString *)areaID;
++ (NSArray<ZSRArea *> *)search:(NSString *)text;
++ (ZSRArea *)nearestToLatitude:(double)lat longitude:(double)lon;
++ (NSArray<NSString *> *)legacyIDs:(NSDictionary *)cache;
 @end

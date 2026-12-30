@@ -1,40 +1,71 @@
-//
-//  weatherUITests.m
-//  weatherUITests
-//
-//  Created by hp on 6/23/16.
-//  Copyright © 2016 hp. All rights reserved.
-//
-
 #import <XCTest/XCTest.h>
 
 @interface weatherUITests : XCTestCase
-
 @end
 
 @implementation weatherUITests
+- (BOOL)waitUntilGone:(XCUIElement *)element {
+    NSPredicate *gone = [NSPredicate predicateWithFormat:@"exists == NO"];
+    [self expectationForPredicate:gone evaluatedWithObject:element handler:nil];
+    [self waitForExpectationsWithTimeout:4 handler:nil];
+    return !element.exists;
+}
 
-- (void)setUp {
-    [super setUp];
-    
-    // Put setup code here. This method is called before the invocation of each test method in the class.
-    
-    // In UI tests it is usually best to stop immediately when a failure occurs.
+- (void)saveScreen:(NSString *)name {
+    XCTAttachment *shot = [XCTAttachment attachmentWithScreenshot:XCUIScreen.mainScreen.screenshot];
+    shot.name = name;
+    shot.lifetime = XCTAttachmentLifetimeKeepAlways;
+    [self addAttachment:shot];
+}
+
+// Run against a clean simulator. This exercises the same live service as production.
+- (void)testFirstCityAndRelaunch {
     self.continueAfterFailure = NO;
-    // UI tests must launch the application that they test. Doing this in setup will make sure it happens for each test method.
-    [[[XCUIApplication alloc] init] launch];
-    
-    // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.zhang.myweather.Repair"];
+    [app launch];
+    if ([app.buttons[@"城市管理"] waitForExistenceWithTimeout:2]) {
+        [app.buttons[@"城市管理"] tap];
+        [app.buttons[@"添加城市"] tap];
+    }
+    XCTAssertTrue([app.buttons[@"深圳"] waitForExistenceWithTimeout:6]);
+    XCTAssertLessThanOrEqual(CGRectGetMaxX(app.buttons[@"上海"].frame), CGRectGetMaxX(app.frame));
+    [self saveScreen:@"Cities"];
+    [app.buttons[@"深圳"] tap];
+    XCTAssertTrue([app.staticTexts[@"currentTemperature"] waitForExistenceWithTimeout:25]);
+    XCTAssertTrue([app.staticTexts[@"currentTemperature"].label containsString:@"°"]);
+    XCTAssertTrue(app.staticTexts[@"深圳"].exists);
+    XCTAssertTrue(app.staticTexts[@"今天"].exists);
+    [self saveScreen:@"Shenzhen"];
+    [app terminate];
+    [app launch];
+    XCTAssertTrue([app.staticTexts[@"深圳"] waitForExistenceWithTimeout:8]);
+    XCTAssertTrue([app.staticTexts[@"currentTemperature"] waitForExistenceWithTimeout:5]);
+    [app.buttons[@"城市管理"] tap];
+    [app.buttons[@"添加城市"] tap];
+    XCUIElement *search = app.searchFields.firstMatch;
+    [search tap];
+    [search typeText:@"beijing"];
+    XCUIElement *beijing = app.cells[@"101010100"];
+    XCTAssertTrue([beijing waitForExistenceWithTimeout:5]);
+    [self saveScreen:@"Search"];
+    [beijing tap];
+    XCTAssertTrue([app.staticTexts[@"北京"] waitForExistenceWithTimeout:20]);
+    XCTAssertTrue([app.staticTexts[@"currentTemperature"] waitForExistenceWithTimeout:20]);
+    [self saveScreen:@"Beijing"];
+    [app swipeRight];
+    XCTAssertTrue(app.staticTexts[@"深圳"].isHittable);
+    [app swipeLeft];
+    XCTAssertTrue(app.staticTexts[@"北京"].isHittable);
+    [app.buttons[@"城市管理"] tap];
+    [self saveScreen:@"Manage"];
+    XCUIElement *row = app.cells[@"101010100"];
+    [row swipeLeft];
+    XCUIElement *remove = [app.buttons matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'删除','Delete'}"]].firstMatch;
+    XCTAssertTrue([remove waitForExistenceWithTimeout:3]);
+    [remove tap];
+    XCTAssertTrue([self waitUntilGone:row]);
+    XCTAssertTrue([app.cells[@"101280601"] waitForExistenceWithTimeout:5]);
+    [app.cells[@"101280601"] tap];
+    XCTAssertTrue([app.staticTexts[@"深圳"] waitForExistenceWithTimeout:6]);
 }
-
-- (void)tearDown {
-    // Put teardown code here. This method is called after the invocation of each test method in the class.
-    [super tearDown];
-}
-
-- (void)testExample {
-    // Use recording to get started writing UI tests.
-    // Use XCTAssert and related functions to verify your tests produce the correct results.
-}
-
 @end
