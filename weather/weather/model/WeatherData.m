@@ -136,10 +136,15 @@ static NSString *condition(NSNumber *code) {
 
 // The hourly section is optional, including in caches written before 1.2.0.
 // Index all arrays with the original timestamp index, even after skipping a bad slot.
-+ (NSArray<ZSRHourlyForecast *> *)parseHourly:(NSDictionary *)hourly {
++ (NSArray<ZSRHourlyForecast *> *)parseHourly:(NSDictionary *)hourly units:(NSDictionary *)units {
     if (![hourly isKindOfClass:NSDictionary.class]) return @[];
     NSArray *times = hourly[@"time"];
     if (![times isKindOfClass:NSArray.class] || times.count > 7 * 24) return @[];
+    // A bad optional unit should not take the temperature curve down with it.
+    BOOL windOK = [self units:units match:@{@"wind_speed_10m":@"km/h"}];
+    BOOL rainOK = [self units:units match:@{@"precipitation":@"mm"}];
+    BOOL feelsOK = [self units:units match:@{@"apparent_temperature":@"°C"}];
+    BOOL uvOK = [self units:units match:@{@"uv_index":@""}];
     NSMutableDictionary<NSNumber *, ZSRHourlyForecast *> *byTime = [NSMutableDictionary dictionary];
     for (NSUInteger i = 0; i < times.count; i++) {
         NSNumber *time = number(times[i]);
@@ -151,6 +156,11 @@ static NSString *condition(NSNumber *code) {
         hour.time = [NSDate dateWithTimeIntervalSince1970:time.doubleValue];
         hour.temperature = rounded(temperature);
         hour.conditions = condition(code);
+        hour.hasPrecipitation = code.integerValue >= 51 && ![hour.conditions isEqual:@"未知"];
+        if (windOK) hour.windSpeed = inRange(element(hourly, @"wind_speed_10m", i), 0, 500);
+        if (rainOK) hour.precipitation = inRange(element(hourly, @"precipitation", i), 0, 500);
+        if (feelsOK) hour.feelsLike = inRange(element(hourly, @"apparent_temperature", i), -150, 150);
+        if (uvOK) hour.uvIndex = inRange(element(hourly, @"uv_index", i), 0, 50);
         hour.night = [element(hourly, @"is_day", i) isEqual:@0];
         hour.rainProbability = inRange(element(hourly, @"precipitation_probability", i), 0, 100);
         byTime[time] = hour;
@@ -210,10 +220,11 @@ static BOOL validWeatherCode(NSNumber *code) {
     data.feelsLike = rounded(data.currentFeelsLike);
     data.humidity = rounded(inRange(number(now[@"relative_humidity_2m"]), 0, 100));
     NSString *wind = direction(number(now[@"wind_direction_10m"]));
-    data.wind = [NSString stringWithFormat:@"%@ %@ km/h", wind, rounded(inRange(number(now[@"wind_speed_10m"]), 0, 500))];
+    data.currentWindSpeed = inRange(number(now[@"wind_speed_10m"]), 0, 500);
+    data.wind = [NSString stringWithFormat:@"%@ %@ km/h", wind, rounded(data.currentWindSpeed)];
     BOOL hourlyUnits = [self units:json[@"hourly_units"] match:@{@"time":@"unixtime",
         @"temperature_2m":@"°C", @"precipitation_probability":@"%"}];
-    data.hours = hourlyUnits ? [self parseHourly:json[@"hourly"]] : @[];
+    data.hours = hourlyUnits ? [self parseHourly:json[@"hourly"] units:json[@"hourly_units"]] : @[];
 
     NSMutableArray *forecast = [NSMutableArray array];
     NSDate *expectedDay = [self.weatherCalendar startOfDayForDate:data.time];

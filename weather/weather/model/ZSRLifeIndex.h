@@ -8,4 +8,5 @@
 @property (nonatomic, copy, readonly) NSString *symbolName;
 
 + (NSArray<ZSRLifeIndex *> *)indicesForData:(MyData *)data now:(NSDate *)now;
++ (ZSRLifeIndex *)outingForData:(MyData *)data now:(NSDate *)now;
 @end

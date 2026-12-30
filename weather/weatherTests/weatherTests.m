@@ -5,6 +5,7 @@
 #import "ForecastPart.h"
 #import "MyData.h"
 #import "ZSRPageView.h"
+#import "ZSRWeatherCell.h"
 
 // Exercise request, parsing, disk cache and retry without changing system networking.
 static NSData *responseBody;
@@ -310,8 +311,53 @@ static BOOL offline;
     XCTAssertEqualObjects(query[@"timeformat"], @"unixtime");
     for (NSString *key in @[@"sunrise",@"sunset",@"uv_index_max",@"temperature_2m_max"])
         XCTAssertTrue([[query[@"daily"] componentsSeparatedByString:@","] containsObject:key]);
-    for (NSString *key in @[@"is_day",@"temperature_2m",@"weather_code",@"precipitation_probability"])
+    for (NSString *key in @[@"is_day",@"temperature_2m",@"weather_code",@"precipitation_probability",
+                           @"precipitation",@"wind_speed_10m",@"apparent_temperature",@"uv_index"])
         XCTAssertTrue([[query[@"hourly"] componentsSeparatedByString:@","] containsObject:key]);
+}
+
+- (void)testHourlyExtrasPreserveIndexUnitsAndZero {
+    NSMutableDictionary *json = self.forecast;
+    NSMutableDictionary *current = [json[@"current"] mutableCopy];
+    current[@"wind_speed_10m"] = @20.5;
+    json[@"current"] = current;
+    NSMutableDictionary *hourly = [json[@"hourly"] mutableCopy];
+    hourly[@"precipitation"] = @[@0,@0.4,NSNull.null,@(-2)];
+    hourly[@"wind_speed_10m"] = @[@0,@14.7,@YES,@501];
+    hourly[@"apparent_temperature"] = @[@0,@(-6.2),NSNull.null,@999];
+    hourly[@"uv_index"] = @[@0,@3.1,@"2",@(-1)];
+    json[@"hourly"] = hourly;
+    json[@"hourly_units"] = @{@"wind_speed_10m":@"km/h", @"precipitation":@"mm",
+                             @"apparent_temperature":@"°C", @"uv_index":@""};
+    MyData *data = [WeatherData parse:json city:@"测试"];
+    XCTAssertEqualObjects(data.currentWindSpeed, @20.5);
+    XCTAssertEqualObjects(data.hours[0].precipitation, @0);
+    XCTAssertEqualObjects(data.hours[0].uvIndex, @0);
+    XCTAssertEqualObjects(data.hours[0].windSpeed, @0);
+    XCTAssertTrue(data.hours[1].hasPrecipitation);
+    XCTAssertEqualObjects(data.hours[1].windSpeed, @14.7);
+    XCTAssertEqualObjects(data.hours[1].feelsLike, @(-6.2));
+    XCTAssertEqualObjects(data.hours[1].precipitation, @0.4);
+    XCTAssertEqualObjects(data.hours[1].uvIndex, @3.1);
+    for (NSUInteger i=2; i<5; i++) {
+        XCTAssertNil(data.hours[i].windSpeed);
+        XCTAssertNil(data.hours[i].uvIndex);
+        XCTAssertNil(data.hours[i].precipitation);
+        XCTAssertNil(data.hours[i].feelsLike);
+    }
+    json[@"hourly_units"] = @{@"wind_speed_10m":@"mph", @"precipitation":@"inch",
+                             @"apparent_temperature":@"°F", @"uv_index":@"W/m²"};
+    MyData *mixed = [WeatherData parse:json city:@"测试"];
+    XCTAssertEqual(mixed.hours.count, 48u);
+    XCTAssertNil(mixed.hours[1].windSpeed);
+    XCTAssertNil(mixed.hours[1].uvIndex);
+    XCTAssertNil(mixed.hours[1].precipitation);
+    XCTAssertNil(mixed.hours[1].feelsLike);
+    XCTAssertEqualObjects(mixed.hours[1].rainProbability, @54);
+    MyData *legacy = [WeatherData parse:self.forecast city:@"测试"];
+    XCTAssertEqual(legacy.hours.count, 48u);
+    XCTAssertNil(legacy.hours[0].windSpeed);
+    XCTAssertNil(legacy.hours[0].precipitation);
 }
 
 - (void)testHourlyUsesEndOfPeriodAtAndBetweenWholeHours {
@@ -507,5 +553,72 @@ static BOOL offline;
     [ZSRHttpTool removeCacheForArea:area];
     [self waitForExpectationsWithTimeout:0.3 handler:nil];
     XCTAssertNil([ZSRHttpTool cachedWeatherForArea:area]);
+}
+@end
+
+@interface WeeklyRangeTests : XCTestCase
+@end
+
+@implementation WeeklyRangeTests
+- (ForecastPart *)dayFrom:(NSInteger)low to:(NSInteger)high {
+    ForecastPart *day = [ForecastPart new];
+    day.day = NSDate.date;
+    day.low = @(low).stringValue;
+    day.high = @(high).stringValue;
+    day.type = @"雷暴伴冰雹";
+    day.rain = @"100%";
+    day.fengxiang = @"东北风";
+    day.maxWind = @27;
+    day.fengli = @"27";
+    return day;
+}
+
+- (void)testSharedScaleNegativeDegreesAndUniformWeekOnReuse {
+    ZSRWeatherCell *cell = [[ZSRWeatherCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    ForecastPart *first = [self dayFrom:-20 to:-1];
+    ForecastPart *second = [self dayFrom:-10 to:10];
+    ForecastPart *third = [self dayFrom:4 to:20];
+    [cell showDay:second inForecast:@[first, second, third]];
+    UIView *range = cell.accessibilityElements[2];
+    XCTAssertEqualObjects(range.accessibilityIdentifier, @"dayRange.1");
+    XCTAssertEqualObjects(range.accessibilityLabel, @"最低温-10度，最高温10度");
+    XCTAssertEqualWithAccuracy([[range valueForKey:@"start"] doubleValue], 0.25, 0.0001);
+    XCTAssertEqualWithAccuracy([[range valueForKey:@"end"] doubleValue], 0.75, 0.0001);
+    ForecastPart *flat = [self dayFrom:-8 to:-8];
+    [cell showDay:flat inForecast:@[flat]];
+    XCTAssertEqualObjects(range.accessibilityIdentifier, @"dayRange.0");
+    XCTAssertEqualWithAccuracy([[range valueForKey:@"start"] doubleValue], 0.5, 0.0001);
+    XCTAssertEqualWithAccuracy([[range valueForKey:@"end"] doubleValue], 0.5, 0.0001);
+}
+
+- (void)testNarrowAndLargeTextLayoutsHaveRoomForTheTemperatureStrip {
+    UITraitCollection *regular = [UITraitCollection traitCollectionWithPreferredContentSizeCategory:UIContentSizeCategoryLarge];
+    UITraitCollection *large = [UITraitCollection traitCollectionWithPreferredContentSizeCategory:UIContentSizeCategoryAccessibilityExtraExtraLarge];
+    XCTAssertGreaterThan([ZSRWeatherCell rowHeightForWidth:290 traits:regular], [ZSRWeatherCell rowHeightForWidth:430 traits:regular]);
+    XCTAssertGreaterThan([ZSRWeatherCell rowHeightForWidth:430 traits:large], [ZSRWeatherCell rowHeightForWidth:430 traits:regular]);
+    ForecastPart *day = [self dayFrom:-12 to:8];
+    ZSRWeatherCell *cell = [[ZSRWeatherCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    [cell showDay:day inForecast:@[day]];
+    UIWindowScene *scene = (UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject;
+    [scene.keyWindow addSubview:cell];
+    [self addTeardownBlock:^{ [cell removeFromSuperview]; }];
+    for (UITraitCollection *traits in @[regular, large]) {
+        cell.traitOverrides.preferredContentSizeCategory = traits.preferredContentSizeCategory;
+        [cell updateTraitsIfNeeded];
+        for (NSNumber *size in @[@290, @375, @430, @760]) {
+            CGFloat width = size.doubleValue;
+            cell.frame = CGRectMake(0, 0, width, [ZSRWeatherCell rowHeightForWidth:width traits:cell.traitCollection]);
+            [cell layoutIfNeeded];
+            UIView *range = cell.accessibilityElements[2];
+            UILabel *conditions = cell.accessibilityElements[1];
+            XCTAssertGreaterThan(range.bounds.size.width, 100);
+            XCTAssertFalse(CGRectIntersectsRect(range.frame, conditions.frame));
+            XCTAssertFalse(CGRectIntersectsRect(range.frame, [cell.accessibilityElements[3] frame]));
+            if (traits == large && width <= 430) {
+                XCTAssertGreaterThan(CGRectGetMinY(conditions.frame), CGRectGetMaxY([cell.accessibilityElements[0] frame]) - 1);
+                XCTAssertEqualWithAccuracy(conditions.bounds.size.width, range.bounds.size.width, 0.5);
+            }
+        }
+    }
 }
 @end

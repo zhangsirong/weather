@@ -6,6 +6,11 @@
 @property (nonatomic, copy) NSString *temperature;
 @property (nonatomic, copy) NSString *conditions;
 @property (nonatomic, strong) NSNumber *rainProbability;
+@property (nonatomic, strong) NSNumber *precipitation; // mm during the preceding hour
+@property (nonatomic, strong) NSNumber *uvIndex;       // mean during the preceding hour
+@property (nonatomic, strong) NSNumber *windSpeed;     // km/h at the end of the hour
+@property (nonatomic, strong) NSNumber *feelsLike;
+@property (nonatomic) BOOL hasPrecipitation;
 @property (nonatomic) BOOL night;
 @end
 
@@ -15,6 +20,7 @@
 @property (nonatomic, copy) NSString *conditions;
 @property (nonatomic, copy) NSString *feelsLike;
 @property (nonatomic, strong) NSNumber *currentFeelsLike;
+@property (nonatomic, strong) NSNumber *currentWindSpeed;
 @property (nonatomic) BOOL hasPrecipitation;
 @property (nonatomic, copy) NSString *humidity;
 @property (nonatomic, copy) NSString *wind;

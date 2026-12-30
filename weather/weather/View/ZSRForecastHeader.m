@@ -67,6 +67,10 @@ static void style(UIView *card) {
 
 @interface ZSRForecastHeader ()
 @property (nonatomic, strong) ZSRCurrentWeatherView *current;
+@property (nonatomic, strong) UIButton *outingButton;
+@property (nonatomic, strong) UILabel *outingText;
+@property (nonatomic, strong) UIImageView *outingIcon, *outingDisclosure;
+@property (nonatomic, strong) ZSRLifeIndex *outing;
 @property (nonatomic, strong) ZSRHourlyView *hourly;
 @property (nonatomic, strong) UIControl *airCard;
 @property (nonatomic, strong) UILabel *airTitle, *airValue, *airCategory, *airPM, *airStatus, *airSource;
@@ -85,15 +89,48 @@ static void style(UIView *card) {
         _current = [ZSRCurrentWeatherView new];
         _hourly = [ZSRHourlyView new];
         [self addSubview:_current];
+        [self setupOuting];
         [self addSubview:_hourly];
         style(_hourly);
         [self setupAir];
         [self setupSolar];
         [self setupLife];
         // The air service may be the only one available on first launch.
-        _current.hidden = _hourly.hidden = _solarCard.hidden = _lifeCard.hidden = YES;
+        _current.hidden = _outingButton.hidden = _hourly.hidden = _solarCard.hidden = _lifeCard.hidden = YES;
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(typeSizeChanged:)
+            name:UIContentSizeCategoryDidChangeNotification object:nil];
     }
     return self;
+}
+
+- (void)setupOuting {
+    _outingButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    _outingButton.accessibilityIdentifier = @"outingAdvice";
+    _outingButton.accessibilityHint = @"查看出行建议的时间范围和天气依据";
+    _outingButton.backgroundColor = [UIColor colorWithRed:0.08 green:0.31 blue:0.43 alpha:0.56];
+    _outingButton.layer.cornerRadius = 16;
+    _outingButton.layer.cornerCurve = kCACornerCurveContinuous;
+    [_outingButton addTarget:self action:@selector(openOuting) forControlEvents:UIControlEventTouchUpInside];
+    _outingIcon = [UIImageView new];
+    _outingIcon.tintColor = [UIColor colorWithRed:0.56 green:0.97 blue:0.91 alpha:1];
+    _outingIcon.contentMode = UIViewContentModeScaleAspectFit;
+    _outingDisclosure = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right"]];
+    _outingDisclosure.tintColor = [UIColor colorWithWhite:1 alpha:0.68];
+    _outingDisclosure.contentMode = UIViewContentModeScaleAspectFit;
+    [_outingButton addSubview:_outingIcon];
+    [_outingButton addSubview:_outingDisclosure];
+    _outingText = label(_outingButton, nil, 15, UIFontWeightMedium);
+    _outingText.numberOfLines = 0;
+    _outingText.adjustsFontSizeToFitWidth = NO;
+    _outingText.font = [UIFontMetrics.defaultMetrics scaledFontForFont:[UIFont systemFontOfSize:15 weight:UIFontWeightMedium]
+                                                      maximumPointSize:22];
+    _outingText.adjustsFontForContentSizeCategory = YES;
+    [self addSubview:_outingButton];
+}
+
+- (void)openOuting {
+    if (self.onDetail && self.outing)
+        self.onDetail(@"出行建议", [self.outing.detail stringByAppendingString:@"\n\n根据天气预报在本机估算，时间均为北京时间。"]);
 }
 
 - (void)setupAir {
@@ -150,13 +187,36 @@ static void style(UIView *card) {
 }
 
 - (void)showWeather:(MyData *)data now:(NSDate *)now {
-    self.current.hidden = self.hourly.hidden = self.solarCard.hidden = self.lifeCard.hidden = NO;
+    self.current.hidden = self.outingButton.hidden = self.hourly.hidden = self.solarCard.hidden = self.lifeCard.hidden = NO;
     self.current.model = [ZSRTadayManage tadayWeatherWithMyData:data];
     self.hourly.onDetail = self.onDetail;
     [self.hourly showHours:[WeatherData hoursForData:data now:now] now:now];
-    ForecastPart *day = [WeatherData dayForData:data now:now];
-    [self showDay:day now:now];
+    [self updateLocalForecast:data now:now];
+    [self setNeedsLayout];
+}
+
+- (void)updateLocalForecast:(MyData *)data now:(NSDate *)now {
+    [self showDay:[WeatherData dayForData:data now:now] now:now];
+    self.outing = [ZSRLifeIndex outingForData:data now:now];
+    if (![self.outingText.text isEqualToString:self.outing.value]) {
+        self.outingText.text = self.outing.value;
+        self.outingButton.accessibilityLabel = [@"出行建议，" stringByAppendingString:self.outing.value];
+        [self setNeedsLayout];
+    }
+    self.outingIcon.image = [UIImage systemImageNamed:self.outing.symbolName] ?: [UIImage systemImageNamed:@"location.fill"];
     self.indices = [ZSRLifeIndex indicesForData:data now:now];
+    [self configureLifeButtons];
+}
+
+- (void)typeSizeChanged:(NSNotification *)note {
+    if (self.indices.count) [self configureLifeButtons];
+    [self setNeedsLayout];
+}
+
+- (void)configureLifeButtons {
+    UIFont *caption = [UIFontMetrics.defaultMetrics scaledFontForFont:[UIFont systemFontOfSize:12] maximumPointSize:18];
+    UIFont *value = [UIFontMetrics.defaultMetrics scaledFontForFont:[UIFont systemFontOfSize:14 weight:UIFontWeightSemibold]
+                                                   maximumPointSize:22];
     NSArray *colors = @[[UIColor colorWithRed:0.61 green:0.86 blue:1 alpha:1],
                         [UIColor colorWithRed:0.52 green:0.95 blue:0.88 alpha:1],
                         [UIColor colorWithRed:1 green:0.8 blue:0.32 alpha:1],
@@ -173,14 +233,15 @@ static void style(UIView *card) {
         config.titlePadding = 3;
         config.titleAlignment = UIButtonConfigurationTitleAlignmentCenter;
         config.attributedTitle = [[NSAttributedString alloc] initWithString:index.title attributes:@{
-            NSFontAttributeName:[UIFont systemFontOfSize:12], NSForegroundColorAttributeName:[UIColor colorWithWhite:1 alpha:0.8]}];
+            NSFontAttributeName:caption, NSForegroundColorAttributeName:[UIColor colorWithWhite:1 alpha:0.8]}];
         config.attributedSubtitle = [[NSAttributedString alloc] initWithString:index.value attributes:@{
-            NSFontAttributeName:[UIFont systemFontOfSize:14 weight:UIFontWeightSemibold], NSForegroundColorAttributeName:UIColor.whiteColor}];
+            NSFontAttributeName:value, NSForegroundColorAttributeName:UIColor.whiteColor}];
         button.configuration = config;
         button.subtitleLabel.numberOfLines = 1;
         button.subtitleLabel.adjustsFontSizeToFitWidth = YES;
         button.accessibilityIdentifier = [@"life." stringByAppendingString:index.title];
         button.accessibilityLabel = [NSString stringWithFormat:@"%@，%@",index.title,index.value];
+        button.accessibilityHint = @"查看当日和逐时判断依据";
     }
 }
 
@@ -248,12 +309,21 @@ static NSString *particle(NSNumber *pm) {
                                      [index.detail stringByAppendingString:@"\n\n根据天气数据在本机估算，仅供参考。"]);
 }
 
+// Fit the short, wide pane above the Duo hinge by moving hourly and air
+// to a second column. Keep both columns in the same scroll view.
+- (BOOL)largeText {
+    return UIContentSizeCategoryCompareToCategory(self.traitCollection.preferredContentSizeCategory,
+                                                  UIContentSizeCategoryExtraExtraLarge) != NSOrderedAscending;
+}
+
+- (CGFloat)outingHeightForWidth:(CGFloat)width {
+    CGSize fit = [self.outingText sizeThatFits:CGSizeMake(MAX(1, width - 64), CGFLOAT_MAX)];
+    return MAX(44, ceil(fit.height) + 14);
+}
+
 - (CGSize)sizeThatFits:(CGSize)size {
     if (self.current.hidden) return CGSizeMake(MIN(size.width, 340), 140);
-    // The upper half of a sideways Duo is wide but short. Fit both columns
-    // above the hinge. The cover uses tighter spacing without reducing text.
-    if (size.width >= 600 && size.height < 490) return CGSizeMake(size.width, 312);
-    return CGSizeMake(size.width, size.height < 634 ? 588 : 634);
+    return CGSizeMake(size.width, [self layoutForecast:size apply:NO]);
 }
 
 - (void)layoutAirCard:(CGRect)frame {
@@ -276,17 +346,36 @@ static NSString *particle(NSNumber *pm) {
         [self layoutAirCard:self.bounds];
         return;
     }
-    BOOL paired = w >= 600 && self.bounds.size.height < 490;
-    BOOL compact = self.bounds.size.height < 634;
-    CGFloat margin = w < 355 ? 8 : 12, gap = 10;
+    [self layoutForecast:self.bounds.size apply:YES];
+}
+
+- (CGFloat)layoutForecast:(CGSize)size apply:(BOOL)apply {
+    CGFloat w = size.width;
+    BOOL paired = w >= 600 && size.height < 570;
+    BOOL compact = paired || w <= 375;
+    CGFloat margin = w < 355 ? 8 : 12, gap = compact ? 8 : 12;
     CGFloat inner = paired ? floor((w-2*margin-gap)/2) : w-2*margin;
     CGFloat half = floor((inner-gap)/2);
     CGFloat columnX = paired ? w-margin-inner : margin;
-    CGFloat heroHeight = compact ? 180 : 200;
-    self.current.frame = CGRectMake(paired ? margin : 0, 0, paired ? inner : w, heroHeight);
-    self.hourly.frame = CGRectMake(columnX, paired ? 6 : heroHeight, inner, 144);
-    CGFloat y = CGRectGetMaxY(self.hourly.frame) + (compact ? 8 : 12);
+    CGFloat heroHeight = compact ? 180 : 190;
+    CGFloat tipHeight = [self outingHeightForWidth:inner];
+    CGFloat belowTip = heroHeight + tipHeight + gap;
+    CGFloat hourlyY = paired ? 6 : belowTip;
+    CGFloat hourlyHeight = compact ? 164 : 184;
+    CGFloat y = hourlyY + hourlyHeight + gap;
     CGFloat panelHeight = compact ? 136 : 140;
+    CGFloat lifeY = paired ? belowTip : y + panelHeight + gap;
+    NSUInteger columns = self.largeText ? 2 : 4;
+    CGFloat lifeHeight = self.largeText ? 228 : 118;
+    CGFloat height = MAX(lifeY + lifeHeight, y + panelHeight) + gap;
+    if (!apply) return height;
+
+    self.current.frame = CGRectMake(paired ? margin : 0, 0, paired ? inner : w, heroHeight);
+    self.outingButton.frame = CGRectMake(margin, heroHeight, inner, tipHeight);
+    self.outingIcon.frame = CGRectMake(14, (tipHeight - 20) / 2, 20, 20);
+    self.outingText.frame = CGRectMake(42, 0, inner - 64, tipHeight);
+    self.outingDisclosure.frame = CGRectMake(inner - 21, (tipHeight - 14) / 2, 10, 14);
+    self.hourly.frame = CGRectMake(columnX, hourlyY, inner, hourlyHeight);
     [self layoutAirCard:CGRectMake(columnX, y, half, panelHeight)];
     self.solarCard.frame = CGRectMake(w-margin-half, y, half, panelHeight);
     CGFloat width = half - 24;
@@ -295,11 +384,14 @@ static NSString *particle(NSNumber *pm) {
     self.rise.frame = CGRectMake(12, 79, width/2, 23);
     self.set.frame = CGRectMake(half/2, 79, width/2, 23);
     self.duration.frame = CGRectMake(10, 110, half-20, 20);
-    CGFloat lifeY = paired ? heroHeight : CGRectGetMaxY(self.airCard.frame) + (compact ? 8 : 12);
-    self.lifeCard.frame = CGRectMake(margin, lifeY, inner, compact && !paired ? 106 : 116);
+    self.lifeCard.frame = CGRectMake(margin, lifeY, inner, lifeHeight);
     self.lifeTitle.frame = CGRectMake(14, 9, inner/2, 20);
     self.lifeHint.frame = CGRectMake(inner/2, 9, inner/2-14, 20);
-    CGFloat column = (inner - 8)/4;
-    for (UIButton *button in self.buttons) button.frame = CGRectMake(4 + column * button.tag, 31, column, self.lifeCard.bounds.size.height-38);
+    CGFloat column = (inner - 8) / columns;
+    CGFloat row = (lifeHeight - 38) / (self.buttons.count / columns);
+    for (UIButton *button in self.buttons) {
+        button.frame = CGRectMake(4 + column * (button.tag % columns), 31 + row * (button.tag / columns), column, row);
+    }
+    return height;
 }
 @end

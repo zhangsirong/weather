@@ -10,7 +10,8 @@
 @class ForecastPart;
 @interface ZSRWeatherCell : UITableViewCell
 
-@property (nonatomic,strong) ForecastPart *forecastPartModel;
 + (instancetype)weatherCellWithTableView:(UITableView *)tableview;
++ (CGFloat)rowHeightForWidth:(CGFloat)width traits:(UITraitCollection *)traits;
+- (void)showDay:(ForecastPart *)day inForecast:(NSArray<ForecastPart *> *)forecast;
 
 @end

@@ -14,12 +14,13 @@
 | 区县和重名 | 拼音选南山，滑动切换两个朝阳，页面区分省份，管理列表有北京时间 | testDistrictAndDuplicateNames，联网端到端 |
 | 可选定位 | 模拟器拒绝定位仍能手选，允许后先推荐，点按确认后有天气 | testOptionalLocationAllowsManualFallbackAndLocalSuggestion，联网端到端 |
 | 双屏布局 | 展开、半开、旋转和合上时保持第二座城市及分栏位置 | testWeatherOnDuoKeepsSelectedCityAcrossDisplays，仅 Duo 模拟器 |
-| 逐时与日照 | 整点窗口、午夜跨天、旧缓存和损坏的可选字段。缺小时不挪用窗口之外的数据 | WeatherHourlyAndSunTests |
+| 逐时与日照 | 整点窗口、午夜跨天、新旧缓存、可选字段异常、单位不符和零值。缺小时不挪用窗口之外的数据 | WeatherHourlyAndSunTests |
 | 空气质量 | AQI 档位、PM 缺值、缓存时效、同城删除、限频、离线和倒序响应 | AirQualityTests，含 URLProtocol 集成测试 |
 | 独立降级 | 无天气时展示空气、空气失败保留天气、两项全失败独立恢复、下拉等待两项完成、首次授权恢复及取消后回调 | WeatherPanelTests、PartialServiceTests |
 | 缓存保护 | 异常温度、单位、同城倒退、预报缩短、同时间修正和删除后延迟响应 | WeatherProtectionTests、AirQualityTests |
-| 生活指数 | 体感、降水、风速、紫外线各档临界值，实况降水优先，缓存过期 | LifeIndexTests |
-| 新版天气页 | 核对逐时说明并横滑至第 24 时段，空气卡片、PM10、日出日落、生活指数说明，换城后回到首小时及滚动查看七日预报 | testHourlyAirDaylightAndLife，真实接口端到端 |
+| 出行与生活指数 | 跨午夜与首尾时段，实况降水优先、体感下降、风速、紫外线、临近日落、缺失与过期 | LifeIndexTests |
+| 趋势与大字号 | 负温、恒温、温度条复用、窄屏与大字号换行、旧缓存跨午夜点按逐时详情 | WeeklyRangeTests、WeatherPanelTests |
+| 新版天气页 | 点按出行建议和逐时温度查看详情，核对逐时说明并横滑至第 24 时段，空气卡片、PM10、日出日落、生活指数说明，换城后回到首小时及滚动查看七日温度条 | testHourlyAirDaylightAndLife，真实接口端到端 |
 
 ## 后续测试
 

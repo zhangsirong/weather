@@ -9,4 +9,4 @@
 
 客户端不含天气服务密钥或后台登录凭据。上传前检查包名、加密声明、最小系统、签名、符号 UUID、隐私清单和[回归范围](tests.md)。
 
-1.2.0 开发构建使用三段 Version `1.2.0` 和四段 Build `1.2.0.02`。归档时检查生成的 Info.plist。按 [Apple 说明](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleversion)，系统比较构建号时会忽略第四段。后续上传前须单独核实构建号能否区分，不能仅凭本地构建成功推断 TestFlight 会接受。
+1.3.0 开发构建使用三段 Version `1.3.0` 和四段 Build `1.3.0.01`。归档时检查生成的 Info.plist。按 [Apple 说明](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleversion)，系统比较构建号时会忽略第四段。后续上传前须单独核实构建号能否区分，不能仅凭本地构建成功推断 TestFlight 会接受。

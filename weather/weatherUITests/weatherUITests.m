@@ -46,7 +46,26 @@
         XCTAssertTrue([app.staticTexts[key].label containsString:@":"]);
     }
     [self saveScreen:@"Overview"];
+    XCUIElement *advice = app.buttons[@"outingAdvice"];
+    XCTAssertTrue(advice.isHittable);
+    XCTAssertTrue([advice.label hasPrefix:@"出行建议，"]);
+    XCTAssertFalse([advice.label containsString:@"暂无"]);
+    [advice tap];
+    XCTAssertTrue([app.alerts[@"出行建议"] waitForExistenceWithTimeout:5]);
+    XCTAssertTrue([app.alerts.staticTexts matchingPredicate:[NSPredicate predicateWithFormat:
+        @"label CONTAINS '本机估算'"]].count > 0);
+    [self saveScreen:@"Outing"];
+    [app.alerts.buttons[@"关闭"] tap];
     XCTAssertTrue([hours.staticTexts[@"hour.0"].label containsString:@"时至"]);
+    [hours.staticTexts[@"hour.0"] tap];
+    XCTAssertTrue([app.alerts.firstMatch waitForExistenceWithTimeout:5]);
+    XCTAssertTrue([app.alerts.firstMatch.label containsString:@"逐时详情"]);
+    for (NSString *key in @[@"体感",@"风速",@"降水量",@"降水概率"]) {
+        NSPredicate *includesKey = [NSPredicate predicateWithFormat:@"label CONTAINS %@", key];
+        XCTAssertTrue([app.alerts.staticTexts matchingPredicate:includesKey].count > 0);
+    }
+    [self saveScreen:@"HourlyDetails"];
+    [app.alerts.buttons[@"关闭"] tap];
     [app.buttons[@"hourlyInfo"] tap];
     XCTAssertTrue([app.alerts[@"逐时预报说明"] waitForExistenceWithTimeout:4]);
     [self saveScreen:@"HourlyInfo"];
@@ -66,6 +85,8 @@
     XCTAssertTrue([app.alerts.firstMatch.label containsString:@"紫外线"]);
     [self saveScreen:@"LifeDetails"];
     [app.alerts.buttons[@"关闭"] tap];
+    if (!app.staticTexts[@"深圳"].isHittable)
+        [app swipeDown];
     XCUIElement *last = hours.staticTexts[@"hour.23"];
     for (NSInteger attempt = 0; attempt < 9 && !(last.exists && last.isHittable); ++attempt)
         [hours swipeLeft];
@@ -79,6 +100,7 @@
     [app swipeUp];
     XCTAssertTrue([app.staticTexts[@"今天"] waitForExistenceWithTimeout:4]);
     XCTAssertTrue(app.staticTexts[@"今天"].isHittable);
+    XCTAssertTrue(app.staticTexts[@"dayRange.0"].isHittable);
     [self saveScreen:@"Week"];
 }
 
@@ -130,6 +152,7 @@
     [self waitForApp:app expanded:YES];
     [self saveScreen:@"DuoHalf"];
     XCTAssertTrue(strip.staticTexts[@"hour.0"].isHittable);
+    XCTAssertTrue(app.buttons[@"outingAdvice"].isHittable);
     XCTAssertTrue(app.buttons[@"airQuality"].exists);
     XCTAssertTrue(app.buttons[@"life.穿衣"].exists);
     XCTAssertLessThan(CGRectGetMaxX(temp.frame), CGRectGetMinX(today.frame));

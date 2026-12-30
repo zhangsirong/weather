@@ -36,7 +36,9 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
         _mydata = [ZSRHttpTool cachedWeatherForArea:area];
         _tableView = [UITableView new];
         _tableView.backgroundColor = UIColor.clearColor;
-        _tableView.rowHeight = 60;
+        _tableView.rowHeight = 64;
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(typeSizeChanged:)
+            name:UIContentSizeCategoryDidChangeNotification object:nil];
         _listHeader = [UIView new];
         _week = [UILabel new];
         _week.text = @"七日预报";
@@ -79,6 +81,12 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
         [self showStatus:_mydata ? cache : @"正在获取天气…" retry:NO];
     }
     return self;
+}
+
+- (void)typeSizeChanged:(NSNotification *)note {
+    [self.header setNeedsLayout];
+    [self setNeedsLayout];
+    [self.tableView reloadData];
 }
 
 // Keep both services reachable even if weather has never succeeded. Reuse the
@@ -176,7 +184,8 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
         self.tableView.contentOffset = CGPointZero;
         self.pane.contentOffset = CGPointZero;
     }
-    CGFloat rowHeight = separate ? MAX(56, floor((forecast.size.height - 38) / MAX(1,self.mydata.forecast.count))) : 60;
+    CGFloat minimum = [ZSRWeatherCell rowHeightForWidth:forecast.size.width traits:self.traitCollection];
+    CGFloat rowHeight = separate ? MAX(minimum, floor((forecast.size.height - 38) / MAX(1,self.mydata.forecast.count))) : minimum;
     if (self.tableView.rowHeight != rowHeight) {
         self.tableView.rowHeight = rowHeight;
         [self.tableView reloadData];
@@ -208,7 +217,9 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
 }
 
 - (void)updateDaylightAt:(NSDate *)now {
-    if (self.mydata) [self.header showDay:[WeatherData dayForData:self.mydata now:now] now:now];
+    if (!self.mydata) return;
+    [self.header updateLocalForecast:self.mydata now:now];
+    [self setNeedsLayout];
 }
 
 // Each service has its own completion time. A failed request schedules a new
@@ -386,7 +397,7 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     ZSRWeatherCell *cell = [ZSRWeatherCell weatherCellWithTableView:tableView];
-    cell.forecastPartModel = self.mydata.forecast[indexPath.row];
+    [cell showDay:self.mydata.forecast[indexPath.row] inForecast:self.mydata.forecast];
     return cell;
 }
 @end

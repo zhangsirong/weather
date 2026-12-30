@@ -4,6 +4,7 @@
 #import "MyData.h"
 #import "WeatherData.h"
 #import "ZSRForecastHeader.h"
+#import "ZSRHourlyView.h"
 #import "ZSRPageView.h"
 #import "ZSRHttpTool.h"
 
@@ -185,6 +186,73 @@ static NSInteger airStatus;
         if (found) return found;
     }
     return nil;
+}
+
+- (void)testHourlyDetailsAtMidnightAndAfterGapInLegacyCache {
+    ZSRHourlyView *view = [[ZSRHourlyView alloc] initWithFrame:CGRectMake(0, 0, 300, 164)];
+    __block NSString *title, *detail;
+    view.onDetail = ^(NSString *heading, NSString *body) { title = heading; detail = body; };
+    NSDate *midnight = [NSDate dateWithTimeIntervalSince1970:1798560000];
+    NSMutableArray *hours = [NSMutableArray array];
+    for (NSNumber *offset in @[@0, @1, @3]) {
+        ZSRHourlyForecast *item = [ZSRHourlyForecast new];
+        item.time = [midnight dateByAddingTimeInterval:offset.integerValue * 3600];
+        item.temperature = @"-5";
+        item.conditions = @"晴";
+        [hours addObject:item];
+    }
+    [view showHours:hours now:[midnight dateByAddingTimeInterval:-900]];
+    [view layoutIfNeeded];
+    UICollectionView *strip = (id)[self find:@"hourlyForecast" in:view];
+    [strip layoutIfNeeded];
+    XCTAssertEqual([strip numberOfItemsInSection:0], 3);
+    XCTAssertTrue([[strip cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]] accessibilityActivate]);
+    XCTAssertTrue([title containsString:@"今天23–24时"]);
+    XCTAssertTrue([detail containsString:@"12月30日 00:00 气温 -5°C"]);
+    XCTAssertTrue([detail containsString:@"降水量 暂无"]);
+    XCTAssertTrue([detail containsString:@"风速 暂无"]);
+    XCTAssertTrue([[strip cellForItemAtIndexPath:[NSIndexPath indexPathForItem:2 inSection:0]] accessibilityActivate]);
+    XCTAssertTrue([title containsString:@"明天2–3时"]);
+}
+
+- (void)testAdviceAndLifeButtonsAdaptToWidthAndLargeText {
+    NSDictionary *sample = @{@"current":@{@"temperature_2m":@11, @"time":@1798606800,
+                                           @"weather_code":@63, @"apparent_temperature":@8.2},
+                             @"daily":@{@"time":@[@1798560000],@"temperature_2m_max":@[@15],
+                                        @"temperature_2m_min":@[@9],@"weather_code":@[@3]}};
+    MyData *data = [WeatherData parse:sample city:@"测试"];
+    UIWindowScene *scene = (UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject;
+    for (NSString *category in @[UIContentSizeCategoryLarge, UIContentSizeCategoryAccessibilityExtraLarge]) {
+        ZSRForecastHeader *header = [ZSRForecastHeader new];
+        [scene.keyWindow addSubview:header];
+        header.traitOverrides.preferredContentSizeCategory = category;
+        [header updateTraitsIfNeeded];
+        XCTAssertEqualObjects(header.traitCollection.preferredContentSizeCategory, category);
+        [header showWeather:data now:data.time];
+        for (NSValue *size in @[[NSValue valueWithCGSize:CGSizeMake(276, 560)],
+                               [NSValue valueWithCGSize:CGSizeMake(430, 820)],
+                               [NSValue valueWithCGSize:CGSizeMake(768, 340)]]) {
+            header.frame = (CGRect){CGPointZero, [header sizeThatFits:size.CGSizeValue]};
+            [header layoutIfNeeded];
+            UIView *out = [self find:@"outingAdvice" in:header];
+            XCTAssertFalse(out.hidden);
+            XCTAssertTrue([out.accessibilityLabel containsString:@"出行建议"]);
+            XCTAssertGreaterThanOrEqual(out.bounds.size.height, 44);
+            NSMutableArray<NSValue *> *frames = [NSMutableArray array];
+            for (NSString *item in @[@"life.穿衣", @"life.带伞", @"life.紫外线", @"life.晾晒"]) {
+                UIView *button = [self find:item in:header];
+                CGRect frame = [button convertRect:button.bounds toView:header];
+                XCTAssertTrue(CGRectContainsRect(header.bounds,frame));
+                XCTAssertGreaterThanOrEqual(frame.size.height,44);
+                XCTAssertFalse(CGRectIntersectsRect(frame,out.frame));
+                for (NSValue *other in frames) XCTAssertFalse(CGRectIntersectsRect(frame,other.CGRectValue));
+                [frames addObject:[NSValue valueWithCGRect:frame]];
+            }
+            BOOL wrapped = CGRectGetMinY(frames.lastObject.CGRectValue) > CGRectGetMinY(frames.firstObject.CGRectValue);
+            XCTAssertEqual(wrapped, UIContentSizeCategoryIsAccessibilityCategory(category));
+        }
+        [header removeFromSuperview];
+    }
 }
 
 - (void)testLegacyWeatherRemainsWhenAirIsOfflineAndCanRetryIndependently {

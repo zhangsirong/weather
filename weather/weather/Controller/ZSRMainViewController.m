@@ -97,7 +97,7 @@ static NSString *const selectedCity = @"weather.selectedID";
     }];
     [NSRunLoop.mainRunLoop addTimer:self.refreshTimer forMode:NSRunLoopCommonModes];
 
-    // Only redraw the sun locally. No polling, list reload, or scroll reset.
+    // Update daylight and local recommendations without polling or resetting the graph.
     if (!self.daylightTimer) {
         NSDate *minute = [NSDate dateWithTimeIntervalSince1970:(floor(now.timeIntervalSince1970 / 60) + 1) * 60];
         self.daylightTimer = [[NSTimer alloc] initWithFireDate:minute interval:60 repeats:YES block:^(NSTimer *timer) {

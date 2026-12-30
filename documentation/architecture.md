@@ -6,7 +6,7 @@ Objective-C 和 UIKit 构建的 iPhone 应用，无登录、自建服务器或�
 - 查询用 HTTPS 对外发送所选城市的参考坐标，天气响应由 WeatherData 校验，空气响应由 ZSRAirQuality 单独校验，按城市隔离缓存。服务不可达、限频或缓存被系统清理时可能没有可用预报。
 - 仅在前台按北京时间维护日期标签。没有后台定时任务、邮件、网站或自动化代理。
 
-ZSRPageView 管理两条异步请求，ZSRForecastHeader 组合当前天气、ZSRHourlyView 的横向逐时列表、空气质量、日照和生活指数。竖屏时作为列表头，宽屏和半开时移入可独立滚动的区域。ZSRMainViewController 负责城市翻页、定时器与详情展示。
+ZSRPageView 管理两条异步请求，ZSRForecastHeader 组合当前天气、ZSRLifeIndex 提供的出行建议、ZSRHourlyView 的逐时曲线、空气质量、日照和生活指数。竖屏时作为列表头，宽屏和半开时移入可独立滚动的区域。ZSRWeatherCell 用同一周的温度范围绘制每日区间。ZSRMainViewController 负责城市翻页、定时器与详情展示。
 
 ## 相关文档
 
