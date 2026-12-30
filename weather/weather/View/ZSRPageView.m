@@ -5,6 +5,9 @@
 #import "ZSRArea.h"
 #import "ZSRTadayManage.h"
 #import "ZSRHttpTool.h"
+#import "WeatherData.h"
+
+NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpdate";
 
 @interface ZSRPageView () <UITableViewDataSource>
 @property (nonatomic, strong) UITableView *tableView;
@@ -13,12 +16,15 @@
 @property (nonatomic, strong) UIButton *status;
 @property (nonatomic, strong) NSURLSessionDataTask *request;
 @property (nonatomic, strong) NSDate *lastSuccess;
+@property (nonatomic, strong) NSDate *lastAttempt, *labelDate;
+@property (nonatomic) BOOL refreshAfterRollover, usedActivationRetry;
 @end
 
 @implementation ZSRPageView
 - (instancetype)initWithArea:(ZSRArea *)area {
     if ((self = [super initWithFrame:CGRectZero])) {
         _area = area;
+        _labelDate = NSDate.date;
         _mydata = [ZSRHttpTool cachedWeatherForArea:area];
         _tableView = [UITableView new];
         _tableView.backgroundColor = UIColor.clearColor;
@@ -105,41 +111,87 @@
     self.status.userInteractionEnabled = retry;
     self.status.hidden = !text;
     if (text) {
-        NSString *title = self.mydata ? text : [NSString stringWithFormat:@"%@\n\n%@", self.area.namecn,text];
+        NSString *title = self.mydata ? text : [NSString stringWithFormat:@"%@\n\n%@", self.area.displayName,text];
         [self.status setTitle:title forState:UIControlStateNormal];
     }
     [self setNeedsLayout];
 }
 
+- (void)updateLabelsForDate:(NSDate *)now {
+    if ([WeatherData isSameDay:self.labelDate asDate:now]) return;
+    self.labelDate = now;
+    [self.tableView reloadData];
+}
+
 - (void)refreshIfNeeded {
-    if (!self.lastSuccess || self.lastSuccess.timeIntervalSinceNow <= -600) [self refresh];
+    [self checkWeatherOnActivation:NO];
+}
+
+- (void)refreshOnActivation {
+    [self checkWeatherOnActivation:YES];
+}
+
+- (void)checkWeatherOnActivation:(BOOL)activated {
+    NSDate *now = NSDate.date;
+    [self updateLabelsForDate:now];
+    BOOL sameDay = [WeatherData isSameDay:self.lastAttempt asDate:now];
+    if (self.request) {
+        // Finish an in-flight pre-midnight request before making a new one.
+        if (!sameDay) self.refreshAfterRollover = YES;
+        return;
+    }
+    if (![WeatherData shouldRefreshSince:self.lastSuccess now:now]) return;
+    // Avoid retry storms on repeated page changes. Returning from the initial
+    // wireless permission prompt may need one immediate retry without a cache.
+    if (sameDay && [now timeIntervalSinceDate:self.lastAttempt] >= 0 &&
+        [now timeIntervalSinceDate:self.lastAttempt] < 30) {
+        if (!activated || self.mydata || self.usedActivationRetry) return;
+        self.usedActivationRetry = YES;
+    }
+    [self refresh];
 }
 
 - (void)refresh {
     if (self.request) return;
+    NSDate *started = NSDate.date;
+    [self updateLabelsForDate:started];
+    self.lastAttempt = started;
     [self showStatus:self.mydata ? @"正在更新 · 当前为缓存" : @"正在获取天气…" retry:NO];
     __weak typeof(self) weakSelf = self;
     self.request = [ZSRHttpTool requestArea:self.area completion:^(MyData *data, NSString *error) {
         typeof(self) self = weakSelf;
-        if (!self) return;
+        if (!self || self.lastAttempt != started) return;
         self.request = nil;
         [self.tableView.refreshControl endRefreshing];
+        NSDate *now = NSDate.date;
+        [self updateLabelsForDate:now];
+        BOOL expired = ![WeatherData isSameDay:data.time asDate:now];
         if (data) {
             self.mydata = data;
             self.current.model = [ZSRTadayManage tadayWeatherWithMyData:data];
-            self.lastSuccess = NSDate.date;
-            [self showStatus:nil retry:NO];
+            self.lastSuccess = expired ? started : now;
+            [self showStatus:expired ? @"天气已过期 · 点按重试" : nil retry:expired];
             [self.tableView reloadData];
         } else {
-            NSString *message = [NSString stringWithFormat:@"%@\n%@点按重试",error,self.mydata ? @"正在显示缓存 · " : @""];
+            self.lastSuccess = nil;
+            NSString *cache = [WeatherData isSameDay:self.mydata.time asDate:now] ? @"正在显示缓存" : @"缓存已过期";
+            NSString *message = self.mydata ? [NSString stringWithFormat:@"%@\n%@ · 点按重试", error, cache] :
+                [NSString stringWithFormat:@"%@\n点按重试", error];
             [self showStatus:message retry:YES];
         }
+        [NSNotificationCenter.defaultCenter postNotificationName:ZSRPageViewDidUpdateNotification object:self];
+        BOOL pending = self.refreshAfterRollover;
+        self.refreshAfterRollover = NO;
+        if (pending && expired && UIApplication.sharedApplication.applicationState == UIApplicationStateActive)
+            [self refreshIfNeeded];
     }];
 }
 
 - (void)cancel {
     [self.request cancel];
     self.request = nil;
+    self.lastAttempt = nil;
+    self.refreshAfterRollover = NO;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {

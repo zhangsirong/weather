@@ -52,8 +52,7 @@
 
 - (void)setForecastPartModel:(ForecastPart *)day {
     _forecastPartModel = day;
-    NSString *today = [WeatherData localTime:NSDate.date format:@"yyyyMMdd"];
-    self.timeLabel.text = [[WeatherData localTime:day.day format:@"yyyyMMdd"] isEqual:today] ? @"今天" : [WeatherData localTime:day.day format:@"M/d E"];
+    self.timeLabel.text = [WeatherData forecastLabelForDate:day.day now:NSDate.date];
     self.conditionsLabel.text = day.rain ? [NSString stringWithFormat:@"%@  ·  降水 %@", day.type, day.rain] : day.type;
     self.windLabel.text = [NSString stringWithFormat:@"%@ %@ km/h", day.fengxiang, day.fengli];
     self.rangeLabel.text = [NSString stringWithFormat:@"%@°  /  %@°", day.low, day.high];

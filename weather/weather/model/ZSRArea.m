@@ -8,7 +8,16 @@
 
 #import "ZSRArea.h"
 
+@interface ZSRArea ()
+@property (nonatomic, copy) NSString *disambiguation;
+@end
+
 @implementation ZSRArea
+- (NSString *)displayName {
+    if (!self.disambiguation) return self.namecn;
+    return [NSString stringWithFormat:@"%@ · %@", self.namecn, self.disambiguation];
+}
+
 - (instancetype)initWithDict:(NSDictionary *)dict
 {
     self = [super init];
@@ -40,6 +49,10 @@
             city.longitude = [point[1] doubleValue];
             [result addObject:city];
         }
+        NSCountedSet *names = [[NSCountedSet alloc] initWithArray:[result valueForKey:@"namecn"]];
+        for (ZSRArea *city in result) {
+            if ([names countForObject:city.namecn] > 1) city.disambiguation = city.provcn;
+        }
         areas = result.copy;
     });
     return areas;
@@ -53,27 +66,61 @@
 }
 
 static NSString *normalizedName(NSString *text) {
-    NSString *name = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].lowercaseString;
-    name = [name stringByReplacingOccurrencesOfString:@"'" withString:@""];
-    return name;
+    NSMutableCharacterSet *separators = NSCharacterSet.whitespaceAndNewlineCharacterSet.mutableCopy;
+    [separators addCharactersInString:@"'’·"];
+    return [[text.lowercaseString componentsSeparatedByCharactersInSet:separators] componentsJoinedByString:@""];
+}
+
+static BOOL matchesName(NSString *term, NSString *name, NSArray<NSString *> *suffixes) {
+    if (![term hasPrefix:name]) return NO;
+    return term.length == name.length || [suffixes containsObject:[term substringFromIndex:name.length]];
+}
+
+// Only advance across an administrative boundary after matching the entire parent.
+// Searching 南山 must never match the middle of 山南 + 山南.
+static NSString *afterParent(NSString *term, NSString *parent, NSString *suffix, NSString *child) {
+    if (!parent.length || ![term hasPrefix:parent] || term.length == parent.length) return term;
+    NSString *rest = [term substringFromIndex:parent.length];
+    // The apparent suffix may itself begin the district, e.g. 青岛市南 or Beijing Shijingshan.
+    if ([rest hasPrefix:child] || [child hasPrefix:rest]) return rest;
+    if ([rest isEqual:suffix]) return term;
+    if ([rest hasPrefix:suffix]) return [rest substringFromIndex:suffix.length];
+    return rest;
 }
 
 + (NSArray<ZSRArea *> *)search:(NSString *)text {
     NSString *term = normalizedName(text);
     if (!term.length) return @[];
-    NSMutableArray *exact = [NSMutableArray array], *others = [NSMutableArray array];
+    BOOL pinyin = [term rangeOfCharacterFromSet:NSCharacterSet.lowercaseLetterCharacterSet].location != NSNotFound;
+    NSArray *suffixes = pinyin ? @[@"shi", @"qu", @"xian"] : @[@"市", @"区", @"县"];
+    NSString *citySuffix = pinyin ? @"shi" : @"市";
+    NSMutableArray *exact = [NSMutableArray array], *qualified = [NSMutableArray array];
+    NSMutableArray *partial = [NSMutableArray array], *children = [NSMutableArray array];
     for (ZSRArea *area in self.areaList) {
-        NSString *name = area.namecn;
-        if ([name isEqual:term] || [area.nameen.lowercaseString isEqual:term] ||
-            ([term hasPrefix:name] && term.length == name.length + 1 &&
-             [@"市区县" containsString:[term substringFromIndex:name.length]])) {
+        NSString *name = pinyin ? area.nameen : area.namecn;
+        NSString *district = pinyin ? area.districten : area.districtcn;
+        NSString *province = pinyin ? area.proven : area.provcn;
+        if ([term isEqual:name]) {
             [exact addObject:area];
-        } else if ([name containsString:term] || [area.nameen localizedCaseInsensitiveContainsString:term] ||
-                   [[area.districtcn stringByAppendingString:name] containsString:term]) {
-            [others addObject:area];
+            continue;
+        }
+        NSString *query = [province isEqual:district] ? term :
+            afterParent(term, province, pinyin ? @"sheng" : @"省", district);
+        // A city cannot be its own parent (e.g. nansha + n must not match nanshan).
+        if (![district isEqual:name] && !matchesName(query, name, suffixes)) {
+            query = afterParent(query, district, citySuffix, name);
+        }
+        if (matchesName(query, name, suffixes)) {
+            [qualified addObject:area];
+        } else if ([name containsString:term] || (query.length < term.length && [name hasPrefix:query])) {
+            [partial addObject:area];
+        } else if ([district isEqual:term] || ([term hasPrefix:district] && [[term substringFromIndex:district.length] isEqual:citySuffix])) {
+            [children addObject:area];
         }
     }
-    [exact addObjectsFromArray:others];
+    [exact addObjectsFromArray:qualified];
+    [exact addObjectsFromArray:partial];
+    [exact addObjectsFromArray:children];
     return exact;
 }
 
@@ -105,6 +152,8 @@ static NSString *normalizedName(NSString *text) {
         if (![old isKindOfClass:NSString.class] || !old.length) continue;
         ZSRArea *match = nil;
         for (ZSRArea *area in self.areaList) {
+            // Old installs could only select entries in the original city table.
+            if ([area.areaid hasPrefix:@"cn-"]) continue;
             if (![old isEqual:area.namecn] && ![old isEqual:[area.namecn stringByAppendingString:@"市"]]) continue;
             if (match) { match = nil; break; }
             match = area;

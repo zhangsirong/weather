@@ -663,8 +663,8 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather.Repair;
 				APP_DISPLAY_NAME = "小猪天气·测试";
-				MARKETING_VERSION = 1.1.0;
-				CURRENT_PROJECT_VERSION = 4;
+				MARKETING_VERSION = 1.1.1;
+				CURRENT_PROJECT_VERSION = 5;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -681,8 +681,8 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather;
 				APP_DISPLAY_NAME = "小猪天气";
-				MARKETING_VERSION = 1.1.0;
-				CURRENT_PROJECT_VERSION = 4;
+				MARKETING_VERSION = 1.1.1;
+				CURRENT_PROJECT_VERSION = 5;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};

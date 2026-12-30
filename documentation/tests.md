@@ -1,0 +1,25 @@
+# 验证范围
+
+[数据流程](flows.md)和[权限](permissions.md)对应以下用例。运行方式见 [README](../README.md#测试)。发布前先运行离线校验，再在专用模拟器跑 UI 测试。UI 测试依赖真实网络，会改变测试包的收藏，定位用例会重置该包的模拟定位授权。仓库没有自动发布任务。
+
+## 已有自动测试
+
+| 场景 | 通过条件和失败分支 | 证据与类型 |
+| --- | --- | --- |
+| 城市索引 | 编号、坐标一一对应，新增区有父级城市，深圳和广州各区齐全 | Tools/check-areas.py，离线校验，可指定 GeoNames 原始压缩包复核 |
+| 地名检索 | 南山、海珠命中正确区，不能误选山南、珠海。所有天气标题可区分，旧白云仍指贵阳 | ZSRArea、weatherTests 的搜索和迁移单测 |
+| 首次联网与容错 | 等待授权有上限，断网和服务异常给出不同提示，坏响应不能覆盖成功缓存 | ZSRHttpTool、WeatherData、weatherTests 的请求桩集成测试 |
+| 北京时间 | 跨年零点重算今天并允许刷新，10 分钟内同日不重复刷新，旧数据标明缓存或过期 | WeatherData、WeatherRolloverTests，固定时刻单测 |
+| 选城与重启 | 选深圳，重启保留，添加北京、左右切换和删除 | weatherUITests 的 testFirstCityAndRelaunch，联网端到端 |
+| 区县和重名 | 拼音选南山，滑动切换两个朝阳，页面区分省份，管理列表有北京时间 | testDistrictAndDuplicateNames，联网端到端 |
+| 可选定位 | 模拟器拒绝定位仍能手选，允许后先推荐，点按确认后有天气 | testOptionalLocationAllowsManualFallbackAndLocalSuggestion，联网端到端 |
+| 双屏布局 | 展开、半开、旋转和合上时保持第二座城市及分栏位置 | testWeatherOnDuoKeepsSelectedCityAcrossDisplays，仅 Duo 模拟器 |
+
+## 后续测试
+
+- 将独立包覆盖升级验证做成可重复的集成测试，检查旧缓存、已删除的收藏和新编号的优先级。
+- 在真实网络受限环境观察首次授权、网络恢复和刷新失败后的重试。
+
+## 未覆盖的环境
+
+模拟坐标不能证明真实基站和 GPS 定位效果。日期单测不能证明系统在后台挂起时的实际唤醒时机。最低支持系统的运行表现和商店包的升级仍需相应设备验证。

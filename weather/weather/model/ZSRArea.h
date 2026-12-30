@@ -26,6 +26,7 @@
 @property (nonatomic) double latitude;
 @property (nonatomic) double longitude;
 @property (nonatomic, readonly) NSURL *forecastURL;
+@property (nonatomic, copy, readonly) NSString *displayName;
 
 + (NSArray<ZSRArea *> *)areaList;
 + (ZSRArea *)areaForID:(NSString *)areaID;

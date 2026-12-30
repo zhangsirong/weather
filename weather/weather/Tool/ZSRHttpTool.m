@@ -28,7 +28,7 @@
 + (MyData *)cachedWeatherForArea:(ZSRArea *)area {
     NSData *bytes = [NSData dataWithContentsOfURL:[self cacheURL:area]];
     if (!bytes) return nil;
-    return [WeatherData parse:[NSJSONSerialization JSONObjectWithData:bytes options:0 error:nil] city:area.namecn];
+    return [WeatherData parse:[NSJSONSerialization JSONObjectWithData:bytes options:0 error:nil] city:area.displayName];
 }
 
 + (void)removeCacheForArea:(ZSRArea *)area {
@@ -60,7 +60,7 @@
         MyData *weather = nil;
         if (!error && status == 200 && bytes.length) {
             id json = [NSJSONSerialization JSONObjectWithData:bytes options:0 error:nil];
-            weather = [WeatherData parse:json city:area.namecn];
+            weather = [WeatherData parse:json city:area.displayName];
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             if (error.code == NSURLErrorCancelled) return;

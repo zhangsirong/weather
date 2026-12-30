@@ -1,6 +1,8 @@
 # 小猪天气
 
-iPhone 天气应用，基于原 Objective-C / UIKit 工程维护。[商店记录](https://apps.apple.com/app/id1135329500)沿用原来的 Apple ID。首次启动可直接点城市，也可以输入中文、拼音搜索。下拉刷新当前城市，左右滑动切换，右下角管理城市。长时间未更新时请留意页面上的北京时间和缓存提示。
+iPhone 天气应用，基于原 Objective-C / UIKit 工程维护。[商店记录](https://apps.apple.com/app/id1135329500)沿用原来的 Apple ID。首次启动可直接点城市，也可以输入中文、拼音搜索。下拉刷新当前城市，左右滑动切换，右下角管理城市。城市管理会标出天气对应的北京时间以及缓存状态。重名地区会在天气页附上省级地区名。
+
+[运行与测试说明](documentation/architecture.md) · [回归用例](documentation/tests.md)
 
 [技术支持](https://my.feishu.cn/docx/Idaud1wSEoZL0NxtrrtctUvunxd) · [隐私政策](https://my.feishu.cn/docx/FoeEdO2NvoF5KoxSI7scVzFDnZd)
 
@@ -23,7 +25,8 @@ iPhone 天气应用，基于原 Objective-C / UIKit 工程维护。[商店记录
 
 - [ZSRHttpTool](weather/weather/Tool/ZSRHttpTool.m) 使用系统 URLSession 走 HTTPS。首次联网时等待系统授权，单次请求的资源超时为 20 秒。失败后可以点按重试，刷新失败会保留上次成功的数据并标明缓存。
 - [WeatherData](weather/weather/model/WeatherData.m) 分别解析当前天气和逐日预报，按北京时间显示。降水百分比是当天最大降水概率，温度单位为摄氏度，逐日风速为当天最大值。缺失的降水概率不按 0% 显示。旧接口专有的感冒提示与空气质量字段未沿用。
-- [ZSRArea](weather/weather/model/ZSRArea.m) 用地区编号区分同名城市。收藏与当前页保存在应用偏好中，天气缓存按编号分开。旧版升级时尝试从 `localDicts.plist` 恢复名字唯一的城市。若旧缓存已清理或地名有歧义，需要重新选择。旧缓存原文件不会被覆盖。
+- [ZSRArea](weather/weather/model/ZSRArea.m) 用地区编号区分同名城市。收藏与当前页保存在应用偏好中，天气缓存按编号分开。只有缺少新收藏记录且旧版仍有收藏时，才尝试从 `localDicts.plist` 按旧版地区表恢复名字唯一的城市，新增区县不参与旧名推断。若旧缓存已清理或地名有歧义，需要重新选择。旧缓存原文件不会被覆盖。
+- 北京时间跨日后，主页面会重算「今天」并刷新当前城市。离线时保留日期，标注「缓存已过期」。同日自动刷新间隔为 10 分钟，手动刷新不受此限制。
 - 点按定位后，应用在本机根据大致位置推荐附近城市，需要用户确认。只向天气服务发送所选城市的参考坐标。服务方可收到 IP 和含城市参考坐标的请求网址，服务器日志可能保留 90 天，详见[服务条款与隐私说明](https://open-meteo.com/en/terms)。
 
 ## 测试
@@ -36,10 +39,10 @@ xcodebuild -project weather/weather.xcodeproj -scheme weather \
   -destination "platform=iOS Simulator,id=$SIM_ID" -parallel-testing-enabled NO test
 ```
 
-单元测试覆盖重名地区、搜索、旧收藏迁移、异常响应、断网重试、缓存保护和联网等待。UI 测试使用独立测试包和真实天气接口，会添加深圳、搜索并移除北京。需要联网，若系统提示请先选择允许的网络范围。使用支持 iPhone Duo 的 Xcode 和模拟器时，另有 UI 测试会操作模拟铰链，验证折叠、展开、半开、旋转后所选城市和预报的相对位置。仅运行离线单测时在命令末尾追加 `-only-testing:weatherTests`。
+单元测试覆盖重名地区、搜索、旧收藏迁移、异常响应、断网重试、缓存保护和联网等待。UI 测试使用独立测试包和真实天气接口，会改动该测试包的收藏。定位测试仅在专用模拟器执行，它会模拟深圳坐标、分别拒绝和允许定位，结束时重置测试包的定位权限。需要联网，若系统提示请先选择允许的网络范围。使用支持 iPhone Duo 的 Xcode 和模拟器时，另有 UI 测试会操作模拟铰链，验证折叠、展开、半开、旋转后所选城市和预报的相对位置。仅运行离线单测时在命令末尾追加 `-only-testing:weatherTests`。
 
 ## 来源与使用范围
 
 天气数据来自 [Open-Meteo](https://open-meteo.com/) 的[预报接口](https://open-meteo.com/en/docs)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 标注来源，天气代码转成中文，数值取整。项目使用免费端点，限符合[非商业条件和调用限额](https://open-meteo.com/en/terms)的用途。引入收费、广告、订阅或规模化分发前须重新核对服务条件。
 
-[地区坐标表](weather/weather/Coordinates.json)对应原版 [area.plist](weather/weather/area.plist) 内的 2,565 个编号。主要依据 [GeoNames](https://www.geonames.org/export/) 地名数据（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）按省份和地名匹配、筛选和取整。部分旧站名另参考[中国气象数据网](https://image.data.cma.cn/static/doc/A/A.0012.0001/SURF_CHN_MUL_HOR_STATION.pdf)、[NOAA NCEI](https://www.ncei.noaa.gov/pub/data/noaa/isd-history.csv)、[莫索湾沙漠研究站](https://egi.cas.cn/ywgcz2020/mswsmyjz_164353/)、[Marine Regions](https://www.marineregions.org/gazetteer.php?id=5834&p=details) 等公开资料。历史站点、岛礁和行政区域使用代表位置或附近地理点，未逐站实测。原表不代表最新行政区划。天气属于数值预报，实际情况可能有差异。
+[地区坐标表](weather/weather/Coordinates.json)对应原版 [area.plist](weather/weather/area.plist) 内的 2,683 个编号，包含原版 2,565 个编号及 24 城新增的 118 个区级参考点。支持「南山区」「深圳市南山区」「shenzhen nanshan」等完整地域前缀，避免在地名拼接处错误匹配。主要依据 [GeoNames](https://www.geonames.org/export/) 地名数据（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）按省份和地名匹配、筛选和取整。部分旧站名另参考[中国气象数据网](https://image.data.cma.cn/static/doc/A/A.0012.0001/SURF_CHN_MUL_HOR_STATION.pdf)、[NOAA NCEI](https://www.ncei.noaa.gov/pub/data/noaa/isd-history.csv)、[莫索湾沙漠研究站](https://egi.cas.cn/ywgcz2020/mswsmyjz_164353/)、[Marine Regions](https://www.marineregions.org/gazetteer.php?id=5834&p=details) 等公开资料。历史站点、岛礁和行政区域使用代表位置或附近地理点，未逐站实测。原表不代表最新行政区划。天气属于数值预报，实际情况可能有差异。

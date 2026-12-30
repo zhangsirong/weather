@@ -2,6 +2,8 @@
 #import "MyData.h"
 #import "ForecastPart.h"
 
+NSTimeInterval const ZSRWeatherRefreshInterval = 600;
+
 @implementation WeatherData
 
 static NSNumber *number(id value) {
@@ -53,10 +55,48 @@ static NSString *condition(NSNumber *code) {
              @"阵雨":@"shower1", @"阵雪":@"snow4", @"雷雨":@"tstorm1", @"雷暴伴冰雹":@"hail"}[condition];
 }
 
+// The forecast, today's label and the rollover timer share one clock, even abroad.
++ (NSCalendar *)weatherCalendar {
+    static NSCalendar *calendar;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        calendar = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
+        calendar.timeZone = [NSTimeZone timeZoneWithName:@"Asia/Shanghai"];
+    });
+    return calendar;
+}
+
++ (BOOL)isSameDay:(NSDate *)date asDate:(NSDate *)reference {
+    return date && reference && [self.weatherCalendar isDate:date inSameDayAsDate:reference];
+}
+
++ (NSDate *)nextMidnightAfter:(NSDate *)date {
+    NSCalendar *calendar = self.weatherCalendar;
+    return [calendar dateByAddingUnit:NSCalendarUnitDay value:1 toDate:[calendar startOfDayForDate:date] options:0];
+}
+
++ (NSString *)forecastLabelForDate:(NSDate *)date now:(NSDate *)now {
+    return [self isSameDay:date asDate:now] ? @"今天" : [self localTime:date format:@"M/d E"];
+}
+
++ (BOOL)shouldRefreshSince:(NSDate *)lastSuccess now:(NSDate *)now {
+    if (![self isSameDay:lastSuccess asDate:now]) return YES;
+    NSTimeInterval age = [now timeIntervalSinceDate:lastSuccess];
+    return age < 0 || age >= ZSRWeatherRefreshInterval;
+}
+
++ (NSString *)summaryForData:(MyData *)data lastSuccess:(NSDate *)lastSuccess now:(NSDate *)now {
+    if (!data.time) return @"暂无天气";
+    BOOL expired = ![self isSameDay:data.time asDate:now];
+    NSString *state = expired ? @" · 缓存已过期" : ([self shouldRefreshSince:lastSuccess now:now] ? @" · 缓存" : @"");
+    NSString *time = [self localTime:data.time format:expired ? @"M/d HH:mm" : @"HH:mm"];
+    return [NSString stringWithFormat:@"%@° · 北京时间 %@%@", data.wendu, time, state];
+}
+
 + (NSString *)localTime:(NSDate *)date format:(NSString *)format {
     NSDateFormatter *formatter = [NSDateFormatter new];
     formatter.locale = [NSLocale localeWithLocaleIdentifier:@"zh_CN"];
-    formatter.timeZone = [NSTimeZone timeZoneWithName:@"Asia/Shanghai"];
+    formatter.timeZone = self.weatherCalendar.timeZone;
     formatter.dateFormat = format;
     return [formatter stringFromDate:date];
 }

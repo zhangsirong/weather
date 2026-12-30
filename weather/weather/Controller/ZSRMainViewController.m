@@ -5,6 +5,7 @@
 #import "ZSRPageView.h"
 #import "MyData.h"
 #import "ZSRHttpTool.h"
+#import "WeatherData.h"
 
 static NSString *const savedCities = @"weather.areaIDs";
 static NSString *const selectedCity = @"weather.selectedID";
@@ -15,6 +16,7 @@ static NSString *const selectedCity = @"weather.selectedID";
 @property (nonatomic, strong) NSMutableArray<ZSRPageView *> *pageViews;
 @property (nonatomic, strong) UIButton *editButton, *sources;
 @property (nonatomic, strong) CAGradientLayer *shade;
+@property (nonatomic, strong) NSTimer *midnightTimer;
 @end
 
 @implementation ZSRMainViewController
@@ -25,7 +27,7 @@ static NSString *const selectedCity = @"weather.selectedID";
     self.pageViews = [NSMutableArray array];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSArray *ids = [defaults stringArrayForKey:savedCities];
-    if (!ids && [defaults boolForKey:@"isLogin"]) {
+    if (![defaults objectForKey:savedCities] && [defaults boolForKey:@"isLogin"]) {
         NSURL *dir = [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
         NSDictionary *cache = [NSDictionary dictionaryWithContentsOfURL:[dir URLByAppendingPathComponent:@"localDicts.plist"] error:nil];
         ids = [ZSRArea legacyIDs:cache];
@@ -41,6 +43,8 @@ static NSString *const selectedCity = @"weather.selectedID";
     if (self.pageViews.count) [self activatePage:index];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(becameActive:)
                                               name:UIApplicationDidBecomeActiveNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(clockChanged:)
+                                              name:UIApplicationSignificantTimeChangeNotification object:nil];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -51,12 +55,35 @@ static NSString *const selectedCity = @"weather.selectedID";
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     if (!self.pageViews.count) [self addCityAnimated:NO];
-    else [self.pageViews[self.pageControl.currentPage] refreshIfNeeded];
+    else [self clockChanged:nil];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    [self.midnightTimer invalidate];
+}
+
+- (void)scheduleMidnight {
+    [self.midnightTimer invalidate];
+    NSDate *midnight = [WeatherData nextMidnightAfter:NSDate.date];
+    __weak typeof(self) weakSelf = self;
+    self.midnightTimer = [[NSTimer alloc] initWithFireDate:midnight interval:0 repeats:NO block:^(NSTimer *timer) {
+        [weakSelf clockChanged:nil];
+    }];
+    [NSRunLoop.mainRunLoop addTimer:self.midnightTimer forMode:NSRunLoopCommonModes];
+}
+
+- (void)clockChanged:(NSNotification *)note {
+    if (self.navigationController.topViewController != self || !self.pageViews.count) return;
+    [self scheduleMidnight];
+    if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive)
+        [self.pageViews[self.pageControl.currentPage] refreshIfNeeded];
 }
 
 - (void)becameActive:(NSNotification *)note {
-    if (self.navigationController.topViewController == self && self.pageViews.count)
-        [self.pageViews[self.pageControl.currentPage] refreshIfNeeded];
+    if (self.navigationController.topViewController != self || !self.pageViews.count) return;
+    [self scheduleMidnight];
+    [self.pageViews[self.pageControl.currentPage] refreshOnActivation];
 }
 
 - (UIStatusBarStyle)preferredStatusBarStyle {
