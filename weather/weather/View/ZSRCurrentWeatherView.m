@@ -23,6 +23,7 @@
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         _cityLabel = [self label:31 weight:UIFontWeightSemibold];
+        _cityLabel.accessibilityIdentifier = @"weatherCity";
         _updateLabel = [self label:13 weight:UIFontWeightRegular];
         _updateLabel.alpha = 0.85;
         _temperLabel = [self label:76 weight:UIFontWeightLight];
@@ -41,21 +42,14 @@
     [super layoutSubviews];
     CGFloat w = self.bounds.size.width;
     CGFloat h = self.bounds.size.height;
-    BOOL tall = h >= 390;
-    CGFloat y = MAX(0, floor((h - (tall ? 370 : 238)) / 2));
-    self.cityLabel.frame = CGRectMake(16, y + 8, w - 32, 41);
-    self.updateLabel.frame = CGRectMake(16, y + 52, w - 32, 20);
-    if (tall) {
-        self.iconView.frame = CGRectMake(w/2 - 51, y + 94, 102, 102);
-        self.conditionsLabel.frame = CGRectMake(12, y + 200, w - 24, 25);
-        self.temperLabel.frame = CGRectMake(12, y + 222, w - 24, 104);
-    } else {
-        CGFloat group = MIN(w, 310);
-        self.temperLabel.frame = CGRectMake((w - group)/2, y + 78, group * 0.56, 104);
-        self.iconView.frame = CGRectMake(w/2 + group * 0.22 - 38, y + 80, 76, 76);
-        self.conditionsLabel.frame = CGRectMake(w/2 + group * 0.22 - 59, y + 158, 118, 25);
-    }
-    self.detailsLabel.frame = CGRectMake(8, y + (tall ? 335 : 197), w - 16, 25);
+    CGFloat group = MIN(w, 296);
+    CGFloat y = (h - 180) / 2;
+    self.cityLabel.frame = CGRectMake(16, y, w - 32, 37);
+    self.updateLabel.frame = CGRectMake(16, y + 38, w - 32, 19);
+    self.temperLabel.frame = CGRectMake((w - group)/2, y + 53, group * 0.57, 96);
+    self.iconView.frame = CGRectMake(w/2 + group * 0.24 - 31, y + 59, 62, 62);
+    self.conditionsLabel.frame = CGRectMake(w/2 + group * 0.24 - 60, y + 122, 120, 22);
+    self.detailsLabel.frame = CGRectMake(8, y + 150, w - 16, 22);
 }
 
 - (void)setModel:(ZSRTadayModel *)model {

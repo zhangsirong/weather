@@ -25,7 +25,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>点按定位时，在本机匹配附近城市。仅查询所选城市的天气，也可以手动选城。</string>
+	<string>点按定位时，在本机匹配附近城市。仅查询所选城市的天气和空气质量，也可以手动选城。</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

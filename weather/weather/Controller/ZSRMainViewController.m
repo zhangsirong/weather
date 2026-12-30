@@ -1,5 +1,6 @@
 #import "ZSRMainViewController.h"
 #import "ZSRArea.h"
+#import "ZSRAirQuality.h"
 #import "ZSREditController.h"
 #import "ZSRAddCityController.h"
 #import "ZSRPageView.h"
@@ -16,7 +17,7 @@ static NSString *const selectedCity = @"weather.selectedID";
 @property (nonatomic, strong) NSMutableArray<ZSRPageView *> *pageViews;
 @property (nonatomic, strong) UIButton *editButton, *sources;
 @property (nonatomic, strong) CAGradientLayer *shade;
-@property (nonatomic, strong) NSTimer *midnightTimer;
+@property (nonatomic, strong) NSTimer *hourTimer;
 @end
 
 @implementation ZSRMainViewController
@@ -60,29 +61,31 @@ static NSString *const selectedCity = @"weather.selectedID";
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
-    [self.midnightTimer invalidate];
+    [self.hourTimer invalidate];
 }
 
-- (void)scheduleMidnight {
-    [self.midnightTimer invalidate];
-    NSDate *midnight = [WeatherData nextMidnightAfter:NSDate.date];
+- (void)scheduleNextHour {
+    [self.hourTimer invalidate];
+    // Beijing uses whole UTC hours. Roll the visible 24-hour window while foregrounded.
+    NSTimeInterval seconds = NSDate.date.timeIntervalSince1970;
+    NSDate *nextHour = [NSDate dateWithTimeIntervalSince1970:(floor(seconds / 3600) + 1) * 3600];
     __weak typeof(self) weakSelf = self;
-    self.midnightTimer = [[NSTimer alloc] initWithFireDate:midnight interval:0 repeats:NO block:^(NSTimer *timer) {
+    self.hourTimer = [[NSTimer alloc] initWithFireDate:nextHour interval:0 repeats:NO block:^(NSTimer *timer) {
         [weakSelf clockChanged:nil];
     }];
-    [NSRunLoop.mainRunLoop addTimer:self.midnightTimer forMode:NSRunLoopCommonModes];
+    [NSRunLoop.mainRunLoop addTimer:self.hourTimer forMode:NSRunLoopCommonModes];
 }
 
 - (void)clockChanged:(NSNotification *)note {
     if (self.navigationController.topViewController != self || !self.pageViews.count) return;
-    [self scheduleMidnight];
+    [self scheduleNextHour];
     if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive)
         [self.pageViews[self.pageControl.currentPage] refreshIfNeeded];
 }
 
 - (void)becameActive:(NSNotification *)note {
     if (self.navigationController.topViewController != self || !self.pageViews.count) return;
-    [self scheduleMidnight];
+    [self scheduleNextHour];
     [self.pageViews[self.pageControl.currentPage] refreshOnActivation];
 }
 
@@ -129,11 +132,13 @@ static NSString *const selectedCity = @"weather.selectedID";
 
 - (void)showSources {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"数据来源与隐私"
-        message:@"天气数据由 Open-Meteo 提供，已转译并取整。城市坐标主要整理自 GeoNames。两者采用 CC BY 4.0 许可。\n\n收藏保存在设备上。定位仅用于本机推荐，查询发送所选城市的参考坐标。Open-Meteo 可收到 IP 地址和请求网址，日志可能包含城市坐标，保留 90 天。"
+        message:@"天气来自 Open-Meteo，已转译并取整。空气质量由 Open-Meteo 提供，采用 CAMS 数据（中国为全球模式，欧洲为 CAMS ENSEMBLE）。美标 AQI 为模型估算。生活指数由本机估算。城市坐标主要来自 GeoNames。\n\n收藏保存在设备上。定位仅用于本机推荐，天气和空气查询发送所选城市的参考坐标。Open-Meteo 可收到 IP 地址和请求网址，日志可能包含城市坐标，保留 90 天。"
         preferredStyle:UIAlertControllerStyleAlert];
     NSArray *links = @[@[@"小猪天气隐私政策", @"https://my.feishu.cn/docx/FoeEdO2NvoF5KoxSI7scVzFDnZd"],
                        @[@"技术支持", @"https://my.feishu.cn/docx/Idaud1wSEoZL0NxtrrtctUvunxd"],
-                       @[@"Open-Meteo", @"https://open-meteo.com/"], @[@"服务条款与隐私", @"https://open-meteo.com/en/terms"],
+                       @[@"Open-Meteo", @"https://open-meteo.com/"],
+                       @[@"CAMS · 空气质量来源", @"https://open-meteo.com/en/docs/air-quality-api#citation"],
+                       @[@"服务条款与隐私", @"https://open-meteo.com/en/terms"],
                        @[@"GeoNames", @"https://www.geonames.org/"], @[@"CC BY 4.0", @"https://creativecommons.org/licenses/by/4.0/"]];
     for (NSArray *link in links) {
         [alert addAction:[UIAlertAction actionWithTitle:link.firstObject style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
@@ -176,6 +181,15 @@ static NSString *const selectedCity = @"weather.selectedID";
 
 - (void)appendPage:(ZSRArea *)area {
     ZSRPageView *page = [[ZSRPageView alloc] initWithArea:area];
+    __weak typeof(self) weakSelf = self;
+    page.onDetail = ^(NSString *title, NSString *message) {
+        typeof(self) self = weakSelf;
+        if (!self || self.presentedViewController) return;
+        UIAlertController *detail = [UIAlertController alertControllerWithTitle:title message:message
+                                                               preferredStyle:UIAlertControllerStyleAlert];
+        [detail addAction:[UIAlertAction actionWithTitle:@"关闭" style:UIAlertActionStyleCancel handler:nil]];
+        [self presentViewController:detail animated:YES completion:nil];
+    };
     [self.pageViews addObject:page];
     [self.scrollView addSubview:page];
     self.pageControl.numberOfPages = self.pageViews.count;
@@ -189,6 +203,7 @@ static NSString *const selectedCity = @"weather.selectedID";
 - (void)activatePage:(NSUInteger)index {
     if (index >= self.pageViews.count) return;
     self.pageControl.currentPage = index;
+    for (ZSRPageView *page in self.pageViews) page.accessibilityElementsHidden = page != self.pageViews[index];
     [self.view layoutIfNeeded];
     self.scrollView.contentOffset = CGPointMake(index * self.scrollView.bounds.size.width,0);
     ZSRPageView *page = self.pageViews[index];
@@ -241,6 +256,7 @@ static NSString *const selectedCity = @"weather.selectedID";
     ZSRPageView *removed = self.pageViews[indexPath.row];
     [removed cancel];
     [ZSRHttpTool removeCacheForArea:removed.area];
+    [ZSRAirQuality removeCacheForArea:removed.area];
     [removed removeFromSuperview];
     NSInteger current = self.pageControl.currentPage;
     [self.pageViews removeObjectAtIndex:indexPath.row];

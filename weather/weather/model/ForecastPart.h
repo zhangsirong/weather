@@ -18,4 +18,9 @@
 
 @property (nonatomic, copy) NSString *rain;
 @property (nonatomic, strong) NSDate *day;
+@property (nonatomic, strong) NSDate *sunrise;
+@property (nonatomic, strong) NSDate *sunset;
+@property (nonatomic, strong) NSNumber *uvMax;
+@property (nonatomic, strong) NSNumber *rainProbability;
+@property (nonatomic, strong) NSNumber *maxWind;
 @end

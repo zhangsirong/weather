@@ -174,10 +174,13 @@ static NSString *afterParent(NSString *term, NSString *parent, NSString *suffix,
         [NSURLQueryItem queryItemWithName:@"latitude" value:[NSString stringWithFormat:@"%.3f", self.latitude]],
         [NSURLQueryItem queryItemWithName:@"longitude" value:[NSString stringWithFormat:@"%.3f", self.longitude]],
         [NSURLQueryItem queryItemWithName:@"current" value:@"temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_direction_10m"],
-        [NSURLQueryItem queryItemWithName:@"daily" value:@"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant"],
+        [NSURLQueryItem queryItemWithName:@"hourly" value:@"temperature_2m,weather_code,is_day,precipitation_probability"],
+        [NSURLQueryItem queryItemWithName:@"daily" value:@"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant,sunrise,sunset,uv_index_max"],
         [NSURLQueryItem queryItemWithName:@"timezone" value:@"Asia/Shanghai"],
         [NSURLQueryItem queryItemWithName:@"timeformat" value:@"unixtime"],
-        [NSURLQueryItem queryItemWithName:@"forecast_days" value:@"7"]
+        [NSURLQueryItem queryItemWithName:@"forecast_days" value:@"7"],
+        // Keep a second day in the cache so the 24-hour window can advance offline.
+        [NSURLQueryItem queryItemWithName:@"forecast_hours" value:@"48"]
     ];
     return url.URL;
 }

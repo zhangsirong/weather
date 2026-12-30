@@ -11,9 +11,13 @@ static NSNumber *number(id value) {
     return isfinite([value doubleValue]) ? value : nil;
 }
 
-static NSNumber *element(NSDictionary *daily, NSString *key, NSUInteger index) {
-    NSArray *values = daily[key];
+static NSNumber *element(NSDictionary *series, NSString *key, NSUInteger index) {
+    NSArray *values = series[key];
     return [values isKindOfClass:NSArray.class] && index < values.count ? number(values[index]) : nil;
+}
+
+static NSNumber *inRange(NSNumber *value, double minimum, double maximum) {
+    return value && value.doubleValue >= minimum && value.doubleValue <= maximum ? value : nil;
 }
 
 static NSString *rounded(NSNumber *value) {
@@ -70,6 +74,26 @@ static NSString *condition(NSNumber *code) {
     return date && reference && [self.weatherCalendar isDate:date inSameDayAsDate:reference];
 }
 
++ (ForecastPart *)dayForData:(MyData *)data now:(NSDate *)now {
+    for (ForecastPart *day in data.forecast) {
+        if ([self isSameDay:day.day asDate:now]) return day;
+    }
+    return nil;
+}
+
++ (NSArray<ZSRHourlyForecast *> *)hoursForData:(MyData *)data now:(NSDate *)now {
+    if (!data.hours.count || !now) return @[];
+    NSDate *start = nil;
+    if (![self.weatherCalendar rangeOfUnit:NSCalendarUnitHour startDate:&start interval:NULL forDate:now]) return @[];
+    NSMutableArray *window = [NSMutableArray arrayWithCapacity:24];
+    for (ZSRHourlyForecast *hour in data.hours) {
+        NSTimeInterval offset = [hour.time timeIntervalSinceDate:start];
+        if (offset >= 24 * 3600) break;
+        if (offset >= 0) [window addObject:hour];
+    }
+    return window.copy;
+}
+
 + (NSDate *)nextMidnightAfter:(NSDate *)date {
     NSCalendar *calendar = self.weatherCalendar;
     return [calendar dateByAddingUnit:NSCalendarUnitDay value:1 toDate:[calendar startOfDayForDate:date] options:0];
@@ -101,6 +125,38 @@ static NSString *condition(NSNumber *code) {
     return [formatter stringFromDate:date];
 }
 
+// The hourly section is optional, including in caches written before 1.2.0.
+// Index all arrays with the original timestamp index, even after skipping a bad slot.
++ (NSArray<ZSRHourlyForecast *> *)parseHourly:(NSDictionary *)hourly {
+    if (![hourly isKindOfClass:NSDictionary.class]) return @[];
+    NSArray *times = hourly[@"time"];
+    if (![times isKindOfClass:NSArray.class] || times.count > 7 * 24) return @[];
+    NSMutableDictionary<NSNumber *, ZSRHourlyForecast *> *byTime = [NSMutableDictionary dictionary];
+    for (NSUInteger i = 0; i < times.count; i++) {
+        NSNumber *time = number(times[i]);
+        NSNumber *temperature = inRange(element(hourly, @"temperature_2m", i), -100, 100);
+        NSNumber *code = inRange(element(hourly, @"weather_code", i), 0, 99);
+        if (!time || fmod(time.doubleValue, 3600) != 0 || byTime[time] ||
+            !temperature || !code || code.integerValue != code.doubleValue) continue;
+        ZSRHourlyForecast *hour = [ZSRHourlyForecast new];
+        hour.time = [NSDate dateWithTimeIntervalSince1970:time.doubleValue];
+        hour.temperature = rounded(temperature);
+        hour.conditions = condition(code);
+        hour.night = [element(hourly, @"is_day", i) isEqual:@0];
+        hour.rainProbability = inRange(element(hourly, @"precipitation_probability", i), 0, 100);
+        byTime[time] = hour;
+    }
+    return [byTime.allValues sortedArrayUsingComparator:^NSComparisonResult(ZSRHourlyForecast *a, ZSRHourlyForecast *b) {
+        return [a.time compare:b.time];
+    }];
+}
+
++ (NSDate *)solarTime:(NSNumber *)seconds forDay:(NSDate *)day {
+    if (!seconds || fabs(seconds.doubleValue - day.timeIntervalSince1970) >= 86400) return nil;
+    NSDate *date = [NSDate dateWithTimeIntervalSince1970:seconds.doubleValue];
+    return [self isSameDay:date asDate:day] ? date : nil;
+}
+
 + (MyData *)parse:(id)json city:(NSString *)name {
     if (![json isKindOfClass:NSDictionary.class]) return nil;
     NSDictionary *now = json[@"current"], *daily = json[@"daily"];
@@ -112,13 +168,19 @@ static NSString *condition(NSNumber *code) {
     MyData *data = [MyData new];
     data.city = name;
     data.time = [NSDate dateWithTimeIntervalSince1970:[now[@"time"] doubleValue]];
-    data.conditions = condition(now[@"weather_code"]);
+    NSNumber *currentCode = now[@"weather_code"];
+    data.conditions = condition(currentCode);
+    // The WMO precipitation groups start at drizzle. Hourly probabilities
+    // can come from a different model and be low even during a shower.
+    data.hasPrecipitation = currentCode.integerValue >= 51 && ![data.conditions isEqual:@"未知"];
     data.wendu = rounded(now[@"temperature_2m"]);
     data.night = [number(now[@"is_day"]) isEqual:@0];
-    data.feelsLike = rounded(number(now[@"apparent_temperature"]));
+    data.currentFeelsLike = inRange(number(now[@"apparent_temperature"]), -150, 150);
+    data.feelsLike = rounded(data.currentFeelsLike);
     data.humidity = rounded(number(now[@"relative_humidity_2m"]));
     NSString *wind = direction(number(now[@"wind_direction_10m"]));
     data.wind = [NSString stringWithFormat:@"%@ %@ km/h", wind, rounded(number(now[@"wind_speed_10m"]))];
+    data.hours = [self parseHourly:json[@"hourly"]];
 
     NSMutableArray *forecast = [NSMutableArray array];
     for (NSUInteger i = 0; i < dates.count; i++) {
@@ -134,9 +196,16 @@ static NSString *condition(NSNumber *code) {
         day.high = rounded(high);
         day.low = rounded(low);
         day.fengxiang = direction(element(daily, @"wind_direction_10m_dominant", i));
-        day.fengli = rounded(element(daily, @"wind_speed_10m_max", i));
-        NSNumber *rain = element(daily, @"precipitation_probability_max", i);
-        if (rain) day.rain = [rounded(rain) stringByAppendingString:@"%"];
+        day.maxWind = inRange(element(daily, @"wind_speed_10m_max", i), 0, 500);
+        day.fengli = rounded(day.maxWind);
+        day.rainProbability = inRange(element(daily, @"precipitation_probability_max", i), 0, 100);
+        if (day.rainProbability) day.rain = [rounded(day.rainProbability) stringByAppendingString:@"%"];
+        day.uvMax = inRange(element(daily, @"uv_index_max", i), 0, 50);
+        day.sunrise = [self solarTime:element(daily, @"sunrise", i) forDay:day.day];
+        day.sunset = [self solarTime:element(daily, @"sunset", i) forDay:day.day];
+        if (day.sunrise && day.sunset && [day.sunrise compare:day.sunset] != NSOrderedAscending) {
+            day.sunrise = day.sunset = nil;
+        }
         [forecast addObject:day];
     }
     data.forecast = forecast;

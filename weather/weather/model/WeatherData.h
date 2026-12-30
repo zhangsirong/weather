@@ -1,10 +1,12 @@
 #import <Foundation/Foundation.h>
-@class MyData;
+@class MyData, ForecastPart, ZSRHourlyForecast;
 
 FOUNDATION_EXPORT NSTimeInterval const ZSRWeatherRefreshInterval;
 
 @interface WeatherData : NSObject
 + (MyData *)parse:(id)json city:(NSString *)name;
++ (NSArray<ZSRHourlyForecast *> *)hoursForData:(MyData *)data now:(NSDate *)now;
++ (ForecastPart *)dayForData:(MyData *)data now:(NSDate *)now;
 + (NSString *)iconForCondition:(NSString *)condition;
 + (NSString *)localTime:(NSDate *)date format:(NSString *)format;
 + (BOOL)isSameDay:(NSDate *)date asDate:(NSDate *)reference;

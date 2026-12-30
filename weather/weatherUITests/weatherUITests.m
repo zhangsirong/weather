@@ -19,6 +19,64 @@
     [self addAttachment:shot];
 }
 
+// Use the city header for paging. The hourly strip has its own horizontal gesture.
+- (void)changeCity:(XCUIApplication *)app forward:(BOOL)forward {
+    // The Duo cover reserves the right edge for the system status column.
+    XCUIElement *city = app.staticTexts[@"weatherCity"];
+    XCUICoordinate *left = [city coordinateWithNormalizedOffset:CGVectorMake(0.12, 0.65)];
+    XCUICoordinate *right = [city coordinateWithNormalizedOffset:CGVectorMake(0.88, 0.65)];
+    [(forward ? right : left) pressForDuration:0.06 thenDragToCoordinate:forward ? left : right];
+}
+
+- (void)testHourlyAirDaylightAndLife {
+    self.continueAfterFailure = NO;
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.zhang.myweather.Repair"];
+    app.launchArguments = @[@"-weather.areaIDs", @"(101280601,101010100)", @"-weather.selectedID", @"101280601"];
+    [app launch];
+    XCTAssertTrue([app.staticTexts[@"深圳"] waitForExistenceWithTimeout:25]);
+    XCUIElement *hours = app.collectionViews[@"hourlyForecast"];
+    XCTAssertTrue([hours.staticTexts[@"hour.0"] waitForExistenceWithTimeout:25]);
+    XCTAssertTrue([hours.staticTexts[@"hour.0"].label containsString:@"降水概率"]);
+    XCUIElement *air = [app.buttons matchingPredicate:[NSPredicate predicateWithFormat:
+        @"identifier == 'airQuality' AND label CONTAINS '模型估算'"]].firstMatch;
+    XCTAssertTrue([air waitForExistenceWithTimeout:25]);
+    XCTAssertTrue([air.label containsString:@"美标 AQI"]);
+    XCTAssertTrue([air.label containsString:@"PM2.5"]);
+    for (NSString *key in @[@"sunrise",@"sunset"]) {
+        XCTAssertTrue([app.staticTexts[key].label containsString:@":"]);
+    }
+    [self saveScreen:@"Overview"];
+    [air tap];
+    XCTAssertTrue([app.alerts.firstMatch waitForExistenceWithTimeout:4]);
+    XCTAssertTrue([app.alerts.staticTexts matchingPredicate:[NSPredicate predicateWithFormat:@"label CONTAINS 'PM10'"]].count > 0);
+    [self saveScreen:@"AirDetails"];
+    [app.alerts.buttons[@"关闭"] tap];
+    for (NSString *item in @[@"穿衣",@"带伞",@"紫外线",@"晾晒"]) {
+        XCUIElement *button = app.buttons[[@"life." stringByAppendingString:item]];
+        XCTAssertTrue(button.exists);
+        XCTAssertFalse([button.label containsString:@"暂无"]);
+    }
+    [app.buttons[@"life.紫外线"] tap];
+    XCTAssertTrue([app.alerts.firstMatch waitForExistenceWithTimeout:5]);
+    XCTAssertTrue([app.alerts.firstMatch.label containsString:@"紫外线"]);
+    [self saveScreen:@"LifeDetails"];
+    [app.alerts.buttons[@"关闭"] tap];
+    XCUIElement *last = hours.staticTexts[@"hour.23"];
+    for (NSInteger attempt = 0; attempt < 6 && !(last.exists && last.isHittable); ++attempt)
+        [hours swipeLeft];
+    XCTAssertTrue(last.isHittable);
+    XCTAssertTrue(app.staticTexts[@"深圳"].isHittable);
+    [self saveScreen:@"HourlyEnd"];
+    [self changeCity:app forward:YES];
+    XCTAssertTrue([app.staticTexts[@"北京"] waitForExistenceWithTimeout:25]);
+    XCTAssertTrue([hours.staticTexts[@"hour.0"] waitForExistenceWithTimeout:10]);
+    XCTAssertTrue(hours.staticTexts[@"hour.0"].isHittable);
+    [app swipeUp];
+    XCTAssertTrue([app.staticTexts[@"今天"] waitForExistenceWithTimeout:4]);
+    XCTAssertTrue(app.staticTexts[@"今天"].isHittable);
+    [self saveScreen:@"Week"];
+}
+
 #if TARGET_OS_SIMULATOR && __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
 - (void)waitForApp:(XCUIApplication *)app expanded:(BOOL)expanded {
     NSPredicate *size = [NSPredicate predicateWithBlock:^BOOL(XCUIApplication *target, NSDictionary *bindings) {
@@ -50,8 +108,13 @@
     XCUIElement *today = app.staticTexts[@"今天"];
     XCUIElement *city = app.staticTexts[@"北京"];
     XCTAssertTrue(city.isHittable);
-    XCTAssertLessThan(CGRectGetMaxY(temp.frame), CGRectGetMinY(today.frame));
+    XCUIElement *strip = app.collectionViews[@"hourlyForecast"];
+    XCTAssertTrue([strip waitForExistenceWithTimeout:20]);
+    XCTAssertLessThan(CGRectGetMaxY(temp.frame), CGRectGetMinY(strip.frame));
     [self saveScreen:@"DuoCover"];
+    [app swipeUp];
+    XCTAssertTrue(today.isHittable);
+    [self saveScreen:@"DuoCoverWeek"];
     device.hinge.angle = M_PI;
     [self waitForApp:app expanded:YES];
     [self saveScreen:@"DuoOpen"];
@@ -61,6 +124,9 @@
     device.hinge.angle = M_PI_2;
     [self waitForApp:app expanded:YES];
     [self saveScreen:@"DuoHalf"];
+    XCTAssertTrue(strip.staticTexts[@"hour.0"].isHittable);
+    XCTAssertTrue(app.buttons[@"airQuality"].exists);
+    XCTAssertTrue(app.buttons[@"life.穿衣"].exists);
     XCTAssertLessThan(CGRectGetMaxX(temp.frame), CGRectGetMinX(today.frame));
     XCTAssertTrue(city.isHittable);
     XCTAssertTrue(today.isHittable);
@@ -75,8 +141,9 @@
     [self waitForApp:app expanded:NO];
     XCTAssertTrue(city.isHittable);
     XCTAssertLessThan(app.frame.size.width, 600);
-    XCTAssertLessThan(CGRectGetMaxY(temp.frame), CGRectGetMinY(today.frame));
-    [app swipeRight];
+    XCTAssertTrue(strip.staticTexts[@"hour.0"].isHittable);
+    XCTAssertLessThan(CGRectGetMaxY(temp.frame), CGRectGetMinY(strip.frame));
+    [self changeCity:app forward:NO];
     XCTAssertTrue([app.staticTexts[@"深圳"] waitForExistenceWithTimeout:20]);
     XCTAssertTrue(app.staticTexts[@"深圳"].isHittable);
     [app.buttons[@"城市管理"] tap];
@@ -113,14 +180,16 @@
     [self saveScreen:@"NanshanSearch"];
     [district tap];
     XCTAssertTrue([app.staticTexts[@"南山"] waitForExistenceWithTimeout:25]);
-    XCTAssertTrue(app.staticTexts[@"今天"].exists);
+    XCTAssertTrue(app.staticTexts[@"七日预报"].exists);
+    if (!app.staticTexts[@"今天"].exists || !app.staticTexts[@"今天"].isHittable) [app swipeUp];
+    XCTAssertTrue(app.staticTexts[@"今天"].isHittable);
     [self saveScreen:@"Nanshan"];
     [app terminate];
     app.launchArguments = @[@"-weather.areaIDs", @"(101010300,101071201)", @"-weather.selectedID", @"101010300"];
     [app launch];
     XCTAssertTrue([app.staticTexts[@"朝阳 · 北京"] waitForExistenceWithTimeout:25]);
     [self saveScreen:@"ChaoyangBeijing"];
-    [app swipeLeft];
+    [self changeCity:app forward:YES];
     XCTAssertTrue([app.staticTexts[@"朝阳 · 辽宁"] waitForExistenceWithTimeout:25]);
     [self saveScreen:@"ChaoyangLiaoning"];
     [app.buttons[@"城市管理"] tap];
@@ -188,7 +257,9 @@
     XCTAssertTrue([app.staticTexts[@"currentTemperature"] waitForExistenceWithTimeout:25]);
     XCTAssertTrue([app.staticTexts[@"currentTemperature"].label containsString:@"°"]);
     XCTAssertTrue(app.staticTexts[@"深圳"].exists);
-    XCTAssertTrue(app.staticTexts[@"今天"].exists);
+    XCTAssertTrue(app.staticTexts[@"七日预报"].exists);
+    if (!app.staticTexts[@"今天"].exists || !app.staticTexts[@"今天"].isHittable) [app swipeUp];
+    XCTAssertTrue(app.staticTexts[@"今天"].isHittable);
     [self saveScreen:@"Shenzhen"];
     [app terminate];
     [app launch];
@@ -205,9 +276,9 @@
     XCTAssertTrue([app.staticTexts[@"北京"] waitForExistenceWithTimeout:20]);
     XCTAssertTrue([app.staticTexts[@"currentTemperature"] waitForExistenceWithTimeout:20]);
     [self saveScreen:@"Beijing"];
-    [app swipeRight];
+    [self changeCity:app forward:NO];
     XCTAssertTrue(app.staticTexts[@"深圳"].isHittable);
-    [app swipeLeft];
+    [self changeCity:app forward:YES];
     XCTAssertTrue(app.staticTexts[@"北京"].isHittable);
     [app.buttons[@"城市管理"] tap];
     [self saveScreen:@"Manage"];

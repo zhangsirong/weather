@@ -1,9 +1,9 @@
 #import "ZSRPageView.h"
-#import "ZSRCurrentWeatherView.h"
+#import "ZSRForecastHeader.h"
 #import "ZSRWeatherCell.h"
 #import "MyData.h"
 #import "ZSRArea.h"
-#import "ZSRTadayManage.h"
+#import "ZSRAirQuality.h"
 #import "ZSRHttpTool.h"
 #import "WeatherData.h"
 
@@ -11,7 +11,15 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
 
 @interface ZSRPageView () <UITableViewDataSource>
 @property (nonatomic, strong) UITableView *tableView;
-@property (nonatomic, strong) ZSRCurrentWeatherView *current;
+@property (nonatomic, strong) ZSRForecastHeader *header;
+@property (nonatomic, strong) UIScrollView *pane;
+@property (nonatomic, strong) UILabel *week;
+@property (nonatomic, strong) UIView *listHeader;
+@property (nonatomic, strong) ZSRAirQuality *air;
+@property (nonatomic, strong) NSURLSessionDataTask *airRequest;
+@property (nonatomic, strong) NSDate *airAttempt, *airSuccess;
+@property (nonatomic, copy) NSString *airError;
+@property (nonatomic) BOOL usedAirActivationRetry, airRolloverPending;
 @property (nonatomic, strong) MyData *mydata;
 @property (nonatomic, strong) UIButton *status;
 @property (nonatomic, strong) NSURLSessionDataTask *request;
@@ -29,15 +37,35 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
         _tableView = [UITableView new];
         _tableView.backgroundColor = UIColor.clearColor;
         _tableView.rowHeight = 60;
-        _current = [ZSRCurrentWeatherView new];
-        if (_mydata) _current.model = [ZSRTadayManage tadayWeatherWithMyData:_mydata];
+        _listHeader = [UIView new];
+        _week = [UILabel new];
+        _week.text = @"七日预报";
+        _week.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
+        _week.textColor = UIColor.whiteColor;
+        [_listHeader addSubview:_week];
+        _pane = [UIScrollView new];
+        _pane.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+        _pane.alwaysBounceVertical = YES;
+        _pane.hidden = YES;
+        [self addSubview:_pane];
+        _header = [ZSRForecastHeader new];
+        __weak typeof(self) weakSelf = self;
+        _header.onAirRetry = ^{ [weakSelf refreshAir]; };
+        _header.onDetail = ^(NSString *title, NSString *message) {
+            if (weakSelf.onDetail) weakSelf.onDetail(title, message);
+        };
+        _air = [ZSRAirQuality cachedForArea:area];
+        if (_mydata) [_header showWeather:_mydata now:_labelDate];
+        [self updateAirAt:_labelDate];
         _tableView.dataSource = self;
         _tableView.separatorColor = [UIColor colorWithWhite:1 alpha:0.2];
         _tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
         _tableView.showsVerticalScrollIndicator = NO;
-        _tableView.refreshControl = [UIRefreshControl new];
-        _tableView.refreshControl.tintColor = UIColor.whiteColor;
-        [_tableView.refreshControl addTarget:self action:@selector(refresh) forControlEvents:UIControlEventValueChanged];
+        for (UIScrollView *scroll in @[_tableView, _pane]) {
+            scroll.refreshControl = [UIRefreshControl new];
+            scroll.refreshControl.tintColor = UIColor.whiteColor;
+            [scroll.refreshControl addTarget:self action:@selector(refresh) forControlEvents:UIControlEventValueChanged];
+        }
         [self addSubview:_tableView];
         _status = [UIButton buttonWithType:UIButtonTypeSystem];
         _status.tintColor = UIColor.whiteColor;
@@ -84,22 +112,40 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
         forecast.size.width = width - forecast.origin.x;
     }
 
-    // Move the same view between the scrolling header and an independent pane.
-    BOOL separate = current.size.width >= 250 && current.size.height >= 226 && forecast.size.width >= 290;
+    // Keep the same hourly collection and scroll state while changing displays.
+    BOOL separate = current.size.width >= 276 && current.size.height >= 190 && forecast.size.width >= 290;
+    BOOL wasSeparate = !self.pane.hidden;
+    self.pane.hidden = !separate;
+    if (!separate) forecast = content;
+    CGFloat w = separate ? current.size.width : width;
+    CGSize headerSize = [self.header sizeThatFits:CGSizeMake(w, separate ? current.size.height : self.bounds.size.height)];
     if (separate) {
-        if (self.tableView.tableHeaderView) self.tableView.tableHeaderView = nil;
-        if (self.current.superview != self) [self addSubview:self.current];
-        self.current.frame = current;
-        CGFloat listHeight = MIN(forecast.size.height, 84 * self.mydata.forecast.count);
+        if (self.header.superview != self.pane) [self.pane addSubview:self.header];
+        self.pane.frame = current;
+        self.pane.contentSize = headerSize;
+        CGFloat listHeight = MIN(forecast.size.height, 38 + 84 * self.mydata.forecast.count);
         forecast.origin.y += floor((forecast.size.height - listHeight) / 2);
         forecast.size.height = listHeight;
-    } else {
-        forecast = content;
-        self.current.frame = CGRectMake(0, 0, width, 238);
-        if (!self.tableView.tableHeaderView) self.tableView.tableHeaderView = self.current;
+    } else if (self.header.superview != self.listHeader) {
+        [self.listHeader addSubview:self.header];
     }
+    CGFloat headerY = separate ? MAX(0, floor((current.size.height - headerSize.height) / 2)) : 0;
+    self.header.frame = (CGRect){CGPointMake(0, headerY), headerSize};
     self.tableView.frame = forecast;
-    CGFloat rowHeight = separate ? MAX(56, floor(forecast.size.height / MAX(1,self.mydata.forecast.count))) : 60;
+    CGFloat weekY = separate ? 0 : headerSize.height;
+    // On short screens keep the week heading below the fold if it would be clipped.
+    if (!separate && forecast.size.height < weekY + 38) weekY = MAX(weekY, forecast.size.height);
+    self.week.frame = CGRectMake(16, weekY, forecast.size.width - 32, 38);
+    CGSize listSize = CGSizeMake(forecast.size.width, weekY + 38);
+    if (self.tableView.tableHeaderView != self.listHeader || !CGSizeEqualToSize(self.listHeader.bounds.size, listSize)) {
+        self.listHeader.frame = (CGRect){CGPointZero, listSize};
+        self.tableView.tableHeaderView = self.listHeader;
+    }
+    if (separate != wasSeparate) {
+        self.tableView.contentOffset = CGPointZero;
+        self.pane.contentOffset = CGPointZero;
+    }
+    CGFloat rowHeight = separate ? MAX(56, floor((forecast.size.height - 38) / MAX(1,self.mydata.forecast.count))) : 60;
     if (self.tableView.rowHeight != rowHeight) {
         self.tableView.rowHeight = rowHeight;
         [self.tableView reloadData];
@@ -118,9 +164,57 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
 }
 
 - (void)updateLabelsForDate:(NSDate *)now {
-    if ([WeatherData isSameDay:self.labelDate asDate:now]) return;
+    if (![WeatherData isSameDay:self.labelDate asDate:now]) [self.tableView reloadData];
+    if (self.mydata) [self.header showWeather:self.mydata now:now];
+    [self updateAirAt:now];
     self.labelDate = now;
-    [self.tableView reloadData];
+}
+
+- (void)updateAirAt:(NSDate *)now {
+    [self.header showAir:self.air loading:self.airRequest != nil error:self.airError cached:!self.airSuccess now:now];
+}
+
+- (void)refreshAir {
+    if (self.airRequest) return;
+    self.airAttempt = NSDate.date;
+    self.airError = nil;
+    __weak typeof(self) weakSelf = self;
+    self.airRequest = [ZSRAirQuality requestArea:self.area completion:^(ZSRAirQuality *air, NSString *error) {
+        typeof(self) self = weakSelf;
+        if (!self || !self.airRequest) return;
+        self.airRequest = nil;
+        if (air) self.air = air;
+        self.airSuccess = air ? NSDate.date : nil;
+        self.airError = error;
+        NSDate *now = NSDate.date;
+        [self updateAirAt:now];
+        BOOL pending = self.airRolloverPending;
+        self.airRolloverPending = NO;
+        if (pending && (!air || [self isPreviousHour:air.time now:now]) &&
+            UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
+            !self.accessibilityElementsHidden) [self refreshAir];
+    }];
+    [self updateAirAt:self.airAttempt];
+}
+
+- (BOOL)isPreviousHour:(NSDate *)date now:(NSDate *)now {
+    return date && floor(date.timeIntervalSince1970 / 3600) != floor(now.timeIntervalSince1970 / 3600);
+}
+
+- (void)checkAirAt:(NSDate *)now activated:(BOOL)activated {
+    BOOL changedHour = [self isPreviousHour:self.airAttempt now:now];
+    if (self.airRequest) {
+        if (changedHour) self.airRolloverPending = YES;
+        return;
+    }
+    if (!changedHour && ![WeatherData shouldRefreshSince:self.airSuccess now:now] && ![self.air isStaleAt:now]) return;
+    // The wireless permission prompt can dismiss after just the air request failed.
+    if (self.airAttempt && !changedHour && [now timeIntervalSinceDate:self.airAttempt] >= 0 &&
+        [now timeIntervalSinceDate:self.airAttempt] < 30) {
+        if (!activated || self.air || self.usedAirActivationRetry) return;
+        self.usedAirActivationRetry = YES;
+    }
+    [self refreshAir];
 }
 
 - (void)refreshIfNeeded {
@@ -134,6 +228,7 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
 - (void)checkWeatherOnActivation:(BOOL)activated {
     NSDate *now = NSDate.date;
     [self updateLabelsForDate:now];
+    [self checkAirAt:now activated:activated];
     BOOL sameDay = [WeatherData isSameDay:self.lastAttempt asDate:now];
     if (self.request) {
         // Finish an in-flight pre-midnight request before making a new one.
@@ -148,13 +243,17 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
         if (!activated || self.mydata || self.usedActivationRetry) return;
         self.usedActivationRetry = YES;
     }
-    [self refresh];
+    [self refreshWeather];
 }
 
 - (void)refresh {
+    [self refreshAir];
+    [self refreshWeather];
+}
+
+- (void)refreshWeather {
     if (self.request) return;
     NSDate *started = NSDate.date;
-    [self updateLabelsForDate:started];
     self.lastAttempt = started;
     [self showStatus:self.mydata ? @"正在更新 · 当前为缓存" : @"正在获取天气…" retry:NO];
     __weak typeof(self) weakSelf = self;
@@ -163,16 +262,18 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
         if (!self || self.lastAttempt != started) return;
         self.request = nil;
         [self.tableView.refreshControl endRefreshing];
+        [self.pane.refreshControl endRefreshing];
         NSDate *now = NSDate.date;
-        [self updateLabelsForDate:now];
         BOOL expired = ![WeatherData isSameDay:data.time asDate:now];
         if (data) {
             self.mydata = data;
-            self.current.model = [ZSRTadayManage tadayWeatherWithMyData:data];
+            self.labelDate = now;
+            [self.header showWeather:data now:now];
             self.lastSuccess = expired ? started : now;
             [self showStatus:expired ? @"天气已过期 · 点按重试" : nil retry:expired];
             [self.tableView reloadData];
         } else {
+            [self updateLabelsForDate:now];
             self.lastSuccess = nil;
             NSString *cache = [WeatherData isSameDay:self.mydata.time asDate:now] ? @"正在显示缓存" : @"缓存已过期";
             NSString *message = self.mydata ? [NSString stringWithFormat:@"%@\n%@ · 点按重试", error, cache] :
@@ -188,6 +289,9 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
 }
 
 - (void)cancel {
+    self.airRolloverPending = NO;
+    [self.airRequest cancel];
+    self.airRequest = nil;
     [self.request cancel];
     self.request = nil;
     self.lastAttempt = nil;

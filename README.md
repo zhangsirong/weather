@@ -2,6 +2,14 @@
 
 iPhone 天气应用，基于原 Objective-C / UIKit 工程维护。[商店记录](https://apps.apple.com/app/id1135329500)沿用原来的 Apple ID。首次启动可直接点城市，也可以输入中文、拼音搜索。下拉刷新当前城市，左右滑动切换，右下角管理城市。城市管理会标出天气对应的北京时间以及缓存状态。重名地区会在天气页附上省级地区名。
 
+## 1.2.0 天气页
+
+- 在「24 小时预报」内横滑查看每小时的天气、温度和降水概率。在城市名或预报条外横滑切换城市。时间均为北京时间。
+- 「空气质量」显示美标 AQI、等级、PM2.5 和数据时间，点按可看 PM10 和估算来源。接口失败可在卡片上单独重试。
+- 「日出日落」显示今天的两个时刻和白昼时长。弧线表示白昼时间进度，太阳位置为示意。
+- 点按「生活指数」内的穿衣、带伞、紫外线、晾晒可查看使用的气象数值和判断依据。提示由本机估算。
+- 下方保留七日预报。大屏或展开 Duo 时，一侧滚动查看实况与新内容，另一侧独立展示七日预报。
+
 [运行与测试说明](documentation/architecture.md) · [回归用例](documentation/tests.md)
 
 [技术支持](https://my.feishu.cn/docx/Idaud1wSEoZL0NxtrrtctUvunxd) · [隐私政策](https://my.feishu.cn/docx/FoeEdO2NvoF5KoxSI7scVzFDnZd)
@@ -24,9 +32,9 @@ iPhone 天气应用，基于原 Objective-C / UIKit 工程维护。[商店记录
 ## 数据与网络
 
 - [ZSRHttpTool](weather/weather/Tool/ZSRHttpTool.m) 使用系统 URLSession 走 HTTPS。首次联网时等待系统授权，单次请求的资源超时为 20 秒。失败后可以点按重试，刷新失败会保留上次成功的数据并标明缓存。
-- [WeatherData](weather/weather/model/WeatherData.m) 分别解析当前天气和逐日预报，按北京时间显示。降水百分比是当天最大降水概率，温度单位为摄氏度，逐日风速为当天最大值。缺失的降水概率不按 0% 显示。旧接口专有的感冒提示与空气质量字段未沿用。
+- [WeatherData](weather/weather/model/WeatherData.m) 分别解析当前天气和逐日预报，按北京时间显示。降水百分比是当天最大降水概率，温度单位为摄氏度，逐日风速为当天最大值。缺失的降水概率不按 0% 显示。逐时预报取当前整点起的 24 小时。天气码和降水概率是独立字段，可能不同步。旧缓存缺少的字段会在下次联网成功后补齐。
 - [ZSRArea](weather/weather/model/ZSRArea.m) 用地区编号区分同名城市。收藏与当前页保存在应用偏好中，天气缓存按编号分开。只有缺少新收藏记录且旧版仍有收藏时，才尝试从 `localDicts.plist` 按旧版地区表恢复名字唯一的城市，新增区县不参与旧名推断。若旧缓存已清理或地名有歧义，需要重新选择。旧缓存原文件不会被覆盖。
-- 北京时间跨日后，主页面会重算「今天」并刷新当前城市。离线时保留日期，标注「缓存已过期」。同日自动刷新间隔为 10 分钟，手动刷新不受此限制。
+- 北京时间每到整点，前台会更新逐时窗口，跨日后会重算「今天」并刷新当前城市。离线时保留日期，标注「缓存已过期」。同日自动刷新间隔为 10 分钟，手动刷新不受此限制。
 - 点按定位后，应用在本机根据大致位置推荐附近城市，需要用户确认。只向天气服务发送所选城市的参考坐标。服务方可收到 IP 和含城市参考坐标的请求网址，服务器日志可能保留 90 天，详见[服务条款与隐私说明](https://open-meteo.com/en/terms)。
 
 ## 测试
@@ -42,6 +50,8 @@ xcodebuild -project weather/weather.xcodeproj -scheme weather \
 单元测试覆盖重名地区、搜索、旧收藏迁移、异常响应、断网重试、缓存保护和联网等待。UI 测试使用独立测试包和真实天气接口，会改动该测试包的收藏。定位测试仅在专用模拟器执行，它会模拟深圳坐标、分别拒绝和允许定位，结束时重置测试包的定位权限。需要联网，若系统提示请先选择允许的网络范围。使用支持 iPhone Duo 的 Xcode 和模拟器时，另有 UI 测试会操作模拟铰链，验证折叠、展开、半开、旋转后所选城市和预报的相对位置。仅运行离线单测时在命令末尾追加 `-only-testing:weatherTests`。
 
 ## 来源与使用范围
+
+空气质量来自 [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api#citation) 与 Copernicus Atmosphere Monitoring Service（CAMS，含 CAMS ENSEMBLE 数据来源）。中国地区使用 CAMS 全球模型估算。直接展示服务返回的 [US AQI 分级](https://www.airnow.gov/aqi/aqi-basics/)，与国内站点发布的数值可能不同。紫外线分档参考 [UV Index Scale](https://www.epa.gov/sunsafety/uv-index-scale-0)，其他生活指数为应用自定义规则，详见[计算与降级逻辑](documentation/flows.md)。
 
 天气数据来自 [Open-Meteo](https://open-meteo.com/) 的[预报接口](https://open-meteo.com/en/docs)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 标注来源，天气代码转成中文，数值取整。项目使用免费端点，限符合[非商业条件和调用限额](https://open-meteo.com/en/terms)的用途。引入收费、广告、订阅或规模化分发前须重新核对服务条件。
 

@@ -237,3 +237,130 @@ static BOOL offline;
     XCTAssertEqualObjects([WeatherData summaryForData:nil lastSuccess:nil now:loaded], @"暂无天气");
 }
 @end
+
+@interface WeatherHourlyAndSunTests : XCTestCase
+@end
+@implementation WeatherHourlyAndSunTests
+
+- (NSMutableDictionary *)forecast {
+    // Beijing 2026-12-30 22:00 through 2027-01-01 21:00.
+    NSMutableArray *times = [NSMutableArray array], *temps = [NSMutableArray array], *codes = [NSMutableArray array];
+    for (NSInteger i = 0; i < 48; i++) {
+        [times addObject:@(1798560000 + (22 + i) * 3600)];
+        [temps addObject:@(i - 3.6)];
+        [codes addObject:@71];
+    }
+    return [@{
+        @"current":@{@"time":@1798639200, @"temperature_2m":@(-4), @"weather_code":@71, @"apparent_temperature":@(-6.5)},
+        @"hourly":@{@"time":times, @"temperature_2m":temps, @"weather_code":codes, @"is_day":@[@0,@0],
+                    @"precipitation_probability":@[@0, @54, NSNull.null]},
+        @"daily":@{@"time":@[@1798560000,@1798646400], @"weather_code":@[@71,@0],
+                   @"temperature_2m_min":@[@(-5),@(-3)], @"temperature_2m_max":@[@0,@2],
+                   @"sunrise":@[@1798585367,@1798671787], @"sunset":@[@1798624148,@1798710584],
+                   @"uv_index_max":@[@5.25,@0], @"precipitation_probability_max":@[@85,@0],
+                   @"wind_speed_10m_max":@[@15.8,@0]}
+    } mutableCopy];
+}
+
+- (void)testSingleRequestKeepsSevenDaysAndHourlyCache {
+    NSURL *url = [ZSRArea areaForID:@"101280601"].forecastURL;
+    NSMutableDictionary *query = [NSMutableDictionary dictionary];
+    for (NSURLQueryItem *item in [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO].queryItems)
+        query[item.name] = item.value;
+    XCTAssertEqualObjects(query[@"forecast_days"], @"7");
+    XCTAssertEqualObjects(query[@"forecast_hours"], @"48");
+    XCTAssertEqualObjects(query[@"timezone"], @"Asia/Shanghai");
+    XCTAssertEqualObjects(query[@"timeformat"], @"unixtime");
+    for (NSString *key in @[@"sunrise",@"sunset",@"uv_index_max",@"temperature_2m_max"])
+        XCTAssertTrue([[query[@"daily"] componentsSeparatedByString:@","] containsObject:key]);
+    for (NSString *key in @[@"is_day",@"temperature_2m",@"weather_code",@"precipitation_probability"])
+        XCTAssertTrue([[query[@"hourly"] componentsSeparatedByString:@","] containsObject:key]);
+}
+
+- (void)testHourlyWindowRollsForwardAtBeijingMidnight {
+    MyData *data = [WeatherData parse:self.forecast city:@"测试"];
+    NSDate *midnight = [NSDate dateWithTimeIntervalSince1970:1798646400];
+    NSArray<ZSRHourlyForecast *> *hours = [WeatherData hoursForData:data now:[midnight dateByAddingTimeInterval:-1]];
+    XCTAssertEqual(hours.count, 24u);
+    XCTAssertEqualObjects(hours.firstObject.time, [midnight dateByAddingTimeInterval:-3600]);
+    XCTAssertEqualObjects(hours.lastObject.time, [midnight dateByAddingTimeInterval:22 * 3600]);
+    XCTAssertEqualObjects(hours.firstObject.temperature, @"-3");
+    XCTAssertTrue(hours.firstObject.night);
+    XCTAssertEqualObjects(hours.firstObject.conditions, @"小雪");
+    XCTAssertEqualObjects(hours.firstObject.rainProbability, @54);
+    hours = [WeatherData hoursForData:data now:midnight];
+    XCTAssertEqual(hours.count, 24u);
+    XCTAssertEqualObjects(hours.firstObject.time, midnight);
+    XCTAssertNil(hours.firstObject.rainProbability);
+    XCTAssertEqualObjects(hours.lastObject.time, [midnight dateByAddingTimeInterval:23 * 3600]);
+    XCTAssertEqual([WeatherData hoursForData:data now:[midnight dateByAddingTimeInterval:48 * 3600]].count, 0u);
+}
+
+- (void)testSolarEventsUseTheSelectedDayAndPreserveNumericValues {
+    MyData *data = [WeatherData parse:self.forecast city:@"测试"];
+    ForecastPart *today = [WeatherData dayForData:data now:data.time];
+    XCTAssertEqualObjects([WeatherData localTime:today.sunrise format:@"HH:mm"], @"07:02");
+    XCTAssertEqualObjects([WeatherData localTime:today.sunset format:@"HH:mm"], @"17:49");
+    XCTAssertEqualObjects(today.maxWind, @15.8);
+    XCTAssertEqualObjects(today.uvMax, @5.25);
+    XCTAssertEqualObjects(today.rainProbability, @85);
+    XCTAssertEqualObjects(data.currentFeelsLike, @(-6.5));
+    NSDate *midnight = [WeatherData nextMidnightAfter:data.time];
+    ForecastPart *tomorrow = [WeatherData dayForData:data now:midnight];
+    XCTAssertEqualObjects(tomorrow.sunrise, [NSDate dateWithTimeIntervalSince1970:1798671787]);
+    XCTAssertEqualObjects(tomorrow.uvMax, @0);
+    XCTAssertEqualObjects(tomorrow.rainProbability, @0);
+    XCTAssertNil([WeatherData dayForData:data now:[WeatherData nextMidnightAfter:midnight]]);
+}
+
+- (void)testInvalidSlotsCannotShiftOtherHoursOrExtendTheWindow {
+    NSMutableDictionary *json = self.forecast;
+    NSMutableDictionary *hourly = [json[@"hourly"] mutableCopy];
+    NSMutableArray *times = hourly[@"time"];
+    times[1] = times[0];
+    times[2] = NSNull.null;
+    times[3] = @(1798646400 + 1);
+    hourly[@"temperature_2m"][4] = @YES;
+    hourly[@"weather_code"][5] = NSNull.null;
+    hourly[@"precipitation_probability"] = @[@101];
+    json[@"hourly"] = hourly;
+    MyData *data = [WeatherData parse:json city:@"测试"];
+    NSArray<ZSRHourlyForecast *> *hours = [WeatherData hoursForData:data now:data.time];
+    XCTAssertEqual(hours.count, 19u);
+    XCTAssertNil(hours.firstObject.rainProbability);
+    XCTAssertEqualObjects(hours[1].time, [data.time dateByAddingTimeInterval:6 * 3600]);
+    XCTAssertEqualObjects(hours[1].temperature, @"2");
+    XCTAssertEqualObjects(hours.lastObject.time, [data.time dateByAddingTimeInterval:23 * 3600]);
+}
+
+- (void)testLegacyAndCorruptedExtrasDoNotDiscardDailyWeather {
+    NSMutableDictionary *json = self.forecast;
+    NSMutableDictionary *daily = [json[@"daily"] mutableCopy];
+    [daily removeObjectsForKeys:@[@"sunrise",@"sunset",@"uv_index_max"]];
+    json[@"daily"] = daily;
+    [json removeObjectForKey:@"hourly"];
+    MyData *legacy = [WeatherData parse:json city:@"测试"];
+    XCTAssertEqual(legacy.forecast.count, 2u);
+    XCTAssertEqual([WeatherData hoursForData:legacy now:legacy.time].count, 0u);
+    XCTAssertNil(legacy.forecast.firstObject.sunrise);
+    daily[@"sunrise"] = @[@1798624148,@1798585367]; // Inverted pair, then wrong date.
+    daily[@"sunset"] = @[@1798585367, NSNull.null];
+    daily[@"uv_index_max"] = @[@(-1), @YES];
+    daily[@"wind_speed_10m_max"] = @[@(-1)];
+    daily[@"precipitation_probability_max"] = @[@101];
+    for (id bad in @[NSNull.null, @"invalid", @{@"time":@[@1]}, @{@"time":@42}]) {
+        json[@"hourly"] = bad;
+        MyData *data = [WeatherData parse:json city:@"测试"];
+        XCTAssertEqual(data.forecast.count, 2u);
+        XCTAssertEqual(data.hours.count, 0u);
+        for (ForecastPart *day in data.forecast) {
+            XCTAssertNil(day.sunrise);
+            XCTAssertNil(day.sunset);
+            XCTAssertNil(day.uvMax);
+            XCTAssertNil(day.maxWind);
+            XCTAssertNil(day.rainProbability);
+            XCTAssertNil(day.rain);
+        }
+    }
+}
+@end

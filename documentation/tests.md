@@ -14,6 +14,11 @@
 | 区县和重名 | 拼音选南山，滑动切换两个朝阳，页面区分省份，管理列表有北京时间 | testDistrictAndDuplicateNames，联网端到端 |
 | 可选定位 | 模拟器拒绝定位仍能手选，允许后先推荐，点按确认后有天气 | testOptionalLocationAllowsManualFallbackAndLocalSuggestion，联网端到端 |
 | 双屏布局 | 展开、半开、旋转和合上时保持第二座城市及分栏位置 | testWeatherOnDuoKeepsSelectedCityAcrossDisplays，仅 Duo 模拟器 |
+| 逐时与日照 | 整点窗口、午夜跨天、旧缓存和损坏的可选字段。缺小时不挪用窗口之外的数据 | WeatherHourlyAndSunTests |
+| 空气质量 | AQI 档位、PM 缺值、缓存时效、同城删除、限频、离线和倒序响应 | AirQualityTests，含 URLProtocol 集成测试 |
+| 独立降级 | 旧天气无逐时与日照、空气接口失败时保留天气，卡片独立重试及过期提示 | WeatherPanelTests |
+| 生活指数 | 体感、降水、风速、紫外线各档临界值，实况降水优先，缓存过期 | LifeIndexTests |
+| 新版天气页 | 横滑至第 24 小时，空气卡片、PM10、日出日落、生活指数说明，换城后回到首小时及滚动查看七日预报 | testHourlyAirDaylightAndLife，真实接口端到端 |
 
 ## 后续测试
 
