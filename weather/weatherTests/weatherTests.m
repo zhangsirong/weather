@@ -41,6 +41,13 @@ static BOOL offline;
 @end
 
 @implementation weatherTests
+- (void)testBundleUsesAppNameInsteadOfGenericTargetName {
+    // A generic English bundle name conflicts with an existing app during store processing.
+    NSDictionary *info = NSBundle.mainBundle.infoDictionary;
+    XCTAssertEqualObjects(info[@"CFBundleName"], info[@"CFBundleDisplayName"]);
+    XCTAssertTrue([info[@"CFBundleName"] hasPrefix:@"小猪天气"]);
+}
+
 - (void)testCityCoordinatesAndSearch {
     NSArray *cities = [ZSRArea areaList];
     XCTAssertEqual(cities.count, 2565u);
