@@ -9,6 +9,7 @@
         for (NSString *name in cities) {
             UIButtonConfiguration *style = [UIButtonConfiguration tintedButtonConfiguration];
             style.title = name;
+            style.contentInsets = NSDirectionalEdgeInsetsMake(4, 4, 4, 4);
             style.cornerStyle = UIButtonConfigurationCornerStyleMedium;
             style.baseForegroundColor = UIColor.labelColor;
             style.baseBackgroundColor = UIColor.systemBlueColor;
@@ -25,11 +26,23 @@
     return self;
 }
 
+- (NSUInteger)columnsForWidth:(CGFloat)width {
+    return width >= 720 ? 6 : (width >= 520 ? 4 : 3);
+}
+
+- (CGSize)sizeThatFits:(CGSize)size {
+    NSUInteger columns = [self columnsForWidth:size.width];
+    NSUInteger rows = (self.subviews.count + columns - 1) / columns;
+    return CGSizeMake(size.width, 54 * rows - 10);
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat width = (self.bounds.size.width - 20) / 3;
+    NSUInteger columns = [self columnsForWidth:self.bounds.size.width];
+    CGFloat gap = columns > 3 ? 20 : 10;
+    CGFloat width = MAX(0, (self.bounds.size.width + gap) / columns - gap);
     [self.subviews enumerateObjectsUsingBlock:^(UIView *button, NSUInteger index, BOOL *stop) {
-        button.frame = CGRectMake((width + 10) * (index % 3), 54 * (index / 3), width, 44);
+        button.frame = CGRectMake((width + gap) * (index % columns), 54 * (index / columns), width, 44);
     }];
 }
 

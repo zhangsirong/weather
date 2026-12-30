@@ -102,9 +102,11 @@ static NSString *const selectedCity = @"weather.selectedID";
 
 - (void)showSources {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"数据来源与隐私"
-        message:@"天气数据由 Open-Meteo 提供，已转译并取整。城市坐标主要整理自 GeoNames。两者采用 CC BY 4.0 许可。\n\n收藏保存在设备上。定位仅用于本机推荐，查询发送所选城市的参考坐标。服务方可收到 IP 地址与请求网址。"
+        message:@"天气数据由 Open-Meteo 提供，已转译并取整。城市坐标主要整理自 GeoNames。两者采用 CC BY 4.0 许可。\n\n收藏保存在设备上。定位仅用于本机推荐，查询发送所选城市的参考坐标。Open-Meteo 可收到 IP 地址和请求网址，日志可能包含城市坐标，保留 90 天。"
         preferredStyle:UIAlertControllerStyleAlert];
-    NSArray *links = @[@[@"Open-Meteo", @"https://open-meteo.com/"], @[@"服务条款与隐私", @"https://open-meteo.com/en/terms"],
+    NSArray *links = @[@[@"小猪天气隐私政策", @"https://my.feishu.cn/docx/FoeEdO2NvoF5KoxSI7scVzFDnZd"],
+                       @[@"技术支持", @"https://my.feishu.cn/docx/Idaud1wSEoZL0NxtrrtctUvunxd"],
+                       @[@"Open-Meteo", @"https://open-meteo.com/"], @[@"服务条款与隐私", @"https://open-meteo.com/en/terms"],
                        @[@"GeoNames", @"https://www.geonames.org/"], @[@"CC BY 4.0", @"https://creativecommons.org/licenses/by/4.0/"]];
     for (NSArray *link in links) {
         [alert addAction:[UIAlertAction actionWithTitle:link.firstObject style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
@@ -123,7 +125,19 @@ static NSString *const selectedCity = @"weather.selectedID";
     CGRectDivide(safe, &footer, &pages, 46, CGRectMaxYEdge);
     self.editButton.frame = CGRectMake(CGRectGetMaxX(footer)-62, footer.origin.y, 56, 46);
     self.sources.frame = CGRectMake(footer.origin.x+6, footer.origin.y, 124, 46);
-    self.pageControl.frame = CGRectMake(footer.origin.x+132, footer.origin.y, MAX(0,footer.size.width-200), 46);
+    CGFloat left = CGRectGetMaxX(self.sources.frame);
+    CGFloat right = CGRectGetMinX(self.editButton.frame);
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
+    if (@available(iOS 27.1, *)) {
+        for (UIViewReservedRegion *region in [self.view reservedRegionsOfKind:UIViewReservedRegionKind.divisionRegionKind]) {
+            if (CGRectIntersectsRect(region.frame, footer) && region.frame.size.height > region.frame.size.width)
+                left = MAX(left, CGRectGetMaxX(region.frame));
+        }
+    }
+#endif
+    CGFloat center = MIN(MAX(CGRectGetMidX(footer), left + 42), right - 42);
+    CGFloat halfWidth = MAX(0, MIN(center - left, right - center));
+    self.pageControl.frame = CGRectMake(center - halfWidth, footer.origin.y, 2 * halfWidth, 46);
     BOOL resized = !CGRectEqualToRect(self.scrollView.frame, pages);
     self.scrollView.frame = pages;
     [self.pageViews enumerateObjectsUsingBlock:^(ZSRPageView *page, NSUInteger idx, BOOL *stop) {

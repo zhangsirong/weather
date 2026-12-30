@@ -2,6 +2,12 @@
 
 iPhone 天气应用，基于原 Objective-C / UIKit 工程维护。[商店记录](https://apps.apple.com/app/id1135329500)沿用原来的 Apple ID。首次启动可直接点城市，也可以输入中文、拼音搜索。下拉刷新当前城市，左右滑动切换，右下角管理城市。长时间未更新时请留意页面上的北京时间和缓存提示。
 
+[技术支持](https://my.feishu.cn/docx/Idaud1wSEoZL0NxtrrtctUvunxd) · [隐私政策](https://my.feishu.cn/docx/FoeEdO2NvoF5KoxSI7scVzFDnZd)
+
+## iPhone Duo 和横屏
+
+天气页按可用尺寸切换布局。外屏竖持时上下滚动，宽屏将当前天气和七日预报并排显示。使用 iOS 27.1 或更高版本的 SDK 构建时，半开状态会按 UIKit 提供的分区避开折痕，转动后也能上下分栏。切换时复用同一页和请求。快速选城随可用宽度排成三、四或六列。
+
 ## 用 Xcode 运行
 
 打开 [weather.xcodeproj](weather/weather.xcodeproj)，选择 `weather` scheme 和 iPhone 模拟器即可运行。最低 iOS 15，测试目标需要 iOS 17 或更高版本。不需要安装 CocoaPods、配置 API Key 或启动后端。
@@ -18,7 +24,7 @@ iPhone 天气应用，基于原 Objective-C / UIKit 工程维护。[商店记录
 - [ZSRHttpTool](weather/weather/Tool/ZSRHttpTool.m) 使用系统 URLSession 走 HTTPS。首次联网时等待系统授权，单次请求的资源超时为 20 秒。失败后可以点按重试，刷新失败会保留上次成功的数据并标明缓存。
 - [WeatherData](weather/weather/model/WeatherData.m) 分别解析当前天气和逐日预报，按北京时间显示。降水百分比是当天最大降水概率，温度单位为摄氏度，逐日风速为当天最大值。缺失的降水概率不按 0% 显示。旧接口专有的感冒提示与空气质量字段未沿用。
 - [ZSRArea](weather/weather/model/ZSRArea.m) 用地区编号区分同名城市。收藏与当前页保存在应用偏好中，天气缓存按编号分开。旧版升级时尝试从 `localDicts.plist` 恢复名字唯一的城市。若旧缓存已清理或地名有歧义，需要重新选择。旧缓存原文件不会被覆盖。
-- 点按定位后，应用在本机根据大致位置推荐附近城市，需要用户确认。只向天气服务发送所选城市的参考坐标。服务方可收到 IP 和请求网址，详见[服务条款与隐私说明](https://open-meteo.com/en/terms)。
+- 点按定位后，应用在本机根据大致位置推荐附近城市，需要用户确认。只向天气服务发送所选城市的参考坐标。服务方可收到 IP 和含城市参考坐标的请求网址，服务器日志可能保留 90 天，详见[服务条款与隐私说明](https://open-meteo.com/en/terms)。
 
 ## 测试
 
@@ -30,7 +36,7 @@ xcodebuild -project weather/weather.xcodeproj -scheme weather \
   -destination "platform=iOS Simulator,id=$SIM_ID" -parallel-testing-enabled NO test
 ```
 
-单元测试覆盖重名地区、搜索、旧收藏迁移、异常响应、断网重试、缓存保护和联网等待。UI 测试使用独立测试包和真实天气接口，会添加深圳、搜索并移除北京。需要联网，若系统提示请先选择允许的网络范围。仅运行离线单测时在命令末尾追加 `-only-testing:weatherTests`。
+单元测试覆盖重名地区、搜索、旧收藏迁移、异常响应、断网重试、缓存保护和联网等待。UI 测试使用独立测试包和真实天气接口，会添加深圳、搜索并移除北京。需要联网，若系统提示请先选择允许的网络范围。使用支持 iPhone Duo 的 Xcode 和模拟器时，另有 UI 测试会操作模拟铰链，验证折叠、展开、半开、旋转后所选城市和预报的相对位置。仅运行离线单测时在命令末尾追加 `-only-testing:weatherTests`。
 
 ## 来源与使用范围
 

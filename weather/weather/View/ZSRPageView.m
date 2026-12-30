@@ -1,13 +1,14 @@
 #import "ZSRPageView.h"
-#import "ZSRTadayViewCell.h"
+#import "ZSRCurrentWeatherView.h"
 #import "ZSRWeatherCell.h"
 #import "MyData.h"
 #import "ZSRArea.h"
 #import "ZSRTadayManage.h"
 #import "ZSRHttpTool.h"
 
-@interface ZSRPageView () <UITableViewDataSource,UITableViewDelegate>
+@interface ZSRPageView () <UITableViewDataSource>
 @property (nonatomic, strong) UITableView *tableView;
+@property (nonatomic, strong) ZSRCurrentWeatherView *current;
 @property (nonatomic, strong) MyData *mydata;
 @property (nonatomic, strong) UIButton *status;
 @property (nonatomic, strong) NSURLSessionDataTask *request;
@@ -21,7 +22,9 @@
         _mydata = [ZSRHttpTool cachedWeatherForArea:area];
         _tableView = [UITableView new];
         _tableView.backgroundColor = UIColor.clearColor;
-        _tableView.delegate = self;
+        _tableView.rowHeight = 60;
+        _current = [ZSRCurrentWeatherView new];
+        if (_mydata) _current.model = [ZSRTadayManage tadayWeatherWithMyData:_mydata];
         _tableView.dataSource = self;
         _tableView.separatorColor = [UIColor colorWithWhite:1 alpha:0.2];
         _tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
@@ -44,9 +47,58 @@
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat h = self.status.hidden ? 0 : (self.mydata ? 54 : self.bounds.size.height);
-    self.status.frame = CGRectMake(12, 0, self.bounds.size.width - 24, h);
-    self.tableView.frame = CGRectMake(0, h, self.bounds.size.width, MAX(0,self.bounds.size.height - h));
+    CGRect content = self.bounds;
+    CGFloat h = self.status.hidden ? 0 : (self.mydata ? 54 : CGRectGetHeight(content));
+    CGRect banner;
+    CGRectDivide(content, &banner, &content, h, CGRectMinYEdge);
+    self.status.frame = CGRectInset(banner, 12, 0);
+    if (!self.mydata || CGRectIsEmpty(content)) return;
+
+    // Use the actual space UIKit leaves around the fold, including asymmetric safe areas.
+    CGRect division = CGRectNull;
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
+    if (@available(iOS 27.1, *)) {
+        UIViewReservedRegion *fold = [self reservedRegionsOfKind:UIViewReservedRegionKind.divisionRegionKind].firstObject;
+        if (fold) division = CGRectIntersection(content, fold.frame);
+    }
+#endif
+    CGFloat width = CGRectGetWidth(content);
+    CGRect forecast = content, current = CGRectZero;
+    BOOL horizontalFold = !CGRectIsNull(division) && division.size.width > division.size.height;
+    if (horizontalFold) {
+        current = content;
+        current.size.height = CGRectGetMinY(division) - content.origin.y;
+        forecast.origin.y = CGRectGetMaxY(division);
+        forecast.size.height = CGRectGetMaxY(content) - forecast.origin.y;
+    } else if (width >= 620) {
+        CGFloat split = floor(width * (width >= 740 ? 0.48 : 0.44));
+        current = content;
+        current.size.width = CGRectIsNull(division) ? split - 8 : CGRectGetMinX(division);
+        forecast.origin.x = CGRectIsNull(division) ? split + 8 : CGRectGetMaxX(division);
+        forecast.size.width = width - forecast.origin.x;
+    }
+
+    // Move the same view between the scrolling header and an independent pane.
+    BOOL separate = current.size.width >= 250 && current.size.height >= 226 && forecast.size.width >= 290;
+    if (separate) {
+        if (self.tableView.tableHeaderView) self.tableView.tableHeaderView = nil;
+        if (self.current.superview != self) [self addSubview:self.current];
+        self.current.frame = current;
+        CGFloat listHeight = MIN(forecast.size.height, 84 * self.mydata.forecast.count);
+        forecast.origin.y += floor((forecast.size.height - listHeight) / 2);
+        forecast.size.height = listHeight;
+    } else {
+        forecast = content;
+        self.current.frame = CGRectMake(0, 0, width, 238);
+        if (!self.tableView.tableHeaderView) self.tableView.tableHeaderView = self.current;
+    }
+    self.tableView.frame = forecast;
+    CGFloat rowHeight = separate ? MAX(56, floor(forecast.size.height / MAX(1,self.mydata.forecast.count))) : 60;
+    if (self.tableView.rowHeight != rowHeight) {
+        self.tableView.rowHeight = rowHeight;
+        [self.tableView reloadData];
+    }
+    self.tableView.layer.cornerRadius = separate ? 18 : 0;
 }
 
 - (void)showStatus:(NSString *)text retry:(BOOL)retry {
@@ -74,6 +126,7 @@
         [self.tableView.refreshControl endRefreshing];
         if (data) {
             self.mydata = data;
+            self.current.model = [ZSRTadayManage tadayWeatherWithMyData:data];
             self.lastSuccess = NSDate.date;
             [self showStatus:nil retry:NO];
             [self.tableView reloadData];
@@ -90,21 +143,12 @@
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return self.mydata ? self.mydata.forecast.count + 1 : 0;
+    return self.mydata.forecast.count;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    if (!indexPath.row) {
-        ZSRTadayViewCell *cell = [ZSRTadayViewCell tadayCellWithTableView:tableView];
-        cell.model = [ZSRTadayManage tadayWeatherWithMyData:self.mydata];
-        return cell;
-    }
     ZSRWeatherCell *cell = [ZSRWeatherCell weatherCellWithTableView:tableView];
-    cell.forecastPartModel = self.mydata.forecast[indexPath.row - 1];
+    cell.forecastPartModel = self.mydata.forecast[indexPath.row];
     return cell;
-}
-
-- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
-    return indexPath.row ? 60 : 238;
 }
 @end

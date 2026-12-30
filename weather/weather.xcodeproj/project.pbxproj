@@ -26,7 +26,7 @@
 		E68EBB941D26820400C02E6E /* ZSRTadayManage.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB7E1D26820400C02E6E /* ZSRTadayManage.m */; };
 		E68EBB951D26820400C02E6E /* ZSRCityView.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB811D26820400C02E6E /* ZSRCityView.m */; };
 		E68EBB961D26820400C02E6E /* ZSRPageView.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB831D26820400C02E6E /* ZSRPageView.m */; };
-		E68EBB971D26820400C02E6E /* ZSRTadayViewCell.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB851D26820400C02E6E /* ZSRTadayViewCell.m */; };
+		E68EBB971D26820400C02E6E /* ZSRCurrentWeatherView.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB851D26820400C02E6E /* ZSRCurrentWeatherView.m */; };
 		E68EBB981D26820400C02E6E /* ZSRWeatherCell.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB871D26820400C02E6E /* ZSRWeatherCell.m */; };
 		E68EBBB51D2682E100C02E6E /* bg1.jpg in Resources */ = {isa = PBXBuildFile; fileRef = E68EBB9B1D2682E100C02E6E /* bg1.jpg */; };
 		E68EBBB71D2682E100C02E6E /* cloudy1.png in Resources */ = {isa = PBXBuildFile; fileRef = E68EBB9D1D2682E100C02E6E /* cloudy1.png */; };
@@ -117,8 +117,8 @@
 		E68EBB811D26820400C02E6E /* ZSRCityView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ZSRCityView.m; sourceTree = "<group>"; };
 		E68EBB821D26820400C02E6E /* ZSRPageView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ZSRPageView.h; sourceTree = "<group>"; };
 		E68EBB831D26820400C02E6E /* ZSRPageView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ZSRPageView.m; sourceTree = "<group>"; };
-		E68EBB841D26820400C02E6E /* ZSRTadayViewCell.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ZSRTadayViewCell.h; sourceTree = "<group>"; };
-		E68EBB851D26820400C02E6E /* ZSRTadayViewCell.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ZSRTadayViewCell.m; sourceTree = "<group>"; };
+		E68EBB841D26820400C02E6E /* ZSRCurrentWeatherView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ZSRCurrentWeatherView.h; sourceTree = "<group>"; };
+		E68EBB851D26820400C02E6E /* ZSRCurrentWeatherView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ZSRCurrentWeatherView.m; sourceTree = "<group>"; };
 		E68EBB861D26820400C02E6E /* ZSRWeatherCell.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ZSRWeatherCell.h; sourceTree = "<group>"; };
 		E68EBB871D26820400C02E6E /* ZSRWeatherCell.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ZSRWeatherCell.m; sourceTree = "<group>"; };
 		E68EBB9B1D2682E100C02E6E /* bg1.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = bg1.jpg; sourceTree = "<group>"; };
@@ -306,8 +306,8 @@
 				E68EBB811D26820400C02E6E /* ZSRCityView.m */,
 				E68EBB821D26820400C02E6E /* ZSRPageView.h */,
 				E68EBB831D26820400C02E6E /* ZSRPageView.m */,
-				E68EBB841D26820400C02E6E /* ZSRTadayViewCell.h */,
-				E68EBB851D26820400C02E6E /* ZSRTadayViewCell.m */,
+				E68EBB841D26820400C02E6E /* ZSRCurrentWeatherView.h */,
+				E68EBB851D26820400C02E6E /* ZSRCurrentWeatherView.m */,
 				E68EBB861D26820400C02E6E /* ZSRWeatherCell.h */,
 				E68EBB871D26820400C02E6E /* ZSRWeatherCell.m */,
 			);
@@ -520,7 +520,7 @@
 				E68EBB931D26820400C02E6E /* ZSRHttpTool.m in Sources */,
 				E68EBB881D26820400C02E6E /* ZSRAddCityController.m in Sources */,
 				E68EBB8C1D26820400C02E6E /* ForecastPart.m in Sources */,
-				E68EBB971D26820400C02E6E /* ZSRTadayViewCell.m in Sources */,
+				E68EBB971D26820400C02E6E /* ZSRCurrentWeatherView.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -664,7 +664,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather.Repair;
 				APP_DISPLAY_NAME = "小猪天气·测试";
 				MARKETING_VERSION = 1.1.0;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -682,7 +682,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather;
 				APP_DISPLAY_NAME = "小猪天气";
 				MARKETING_VERSION = 1.1.0;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};

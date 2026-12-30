@@ -8,7 +8,7 @@
 @property (nonatomic, strong) UISearchController *searchController;
 @property (nonatomic, strong) ZSRResultsController *resultsController;
 @property (nonatomic, strong) ZSRCityView *cityView;
-@property (nonatomic, strong) UILabel *notice;
+@property (nonatomic, strong) UILabel *notice, *heading;
 @property (nonatomic, strong) CLLocationManager *locator;
 @property (nonatomic) BOOL locating;
 @end
@@ -30,11 +30,13 @@
     self.searchController.searchBar.placeholder = @"输入城市中文或拼音";
     self.searchController.searchBar.delegate = self;
     self.navigationItem.searchController = self.searchController;
+    if (@available(iOS 16.0, *)) self.navigationItem.preferredSearchBarPlacement = UINavigationItemSearchBarPlacementStacked;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
     UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 594)];
     UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(20, 10, 220, 36)];
     label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
     label.text = @"快速添加";
+    self.heading = label;
     [header addSubview:label];
     self.cityView = [[ZSRCityView alloc] initWithFrame:CGRectZero];
     self.cityView.delegate = self;
@@ -51,9 +53,21 @@
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    CGFloat width = self.tableView.bounds.size.width;
-    self.cityView.frame = CGRectMake(20, 56, MAX(0,width - 40), 424);
-    self.notice.frame = CGRectMake(22, 494, MAX(0,width - 44), 84);
+    UIView *header = self.tableView.tableHeaderView;
+    if (!header) return;
+    CGRect safe = [self.tableView convertRect:self.tableView.safeAreaLayoutGuide.layoutFrame toView:header];
+    CGFloat inset = MAX(0, CGRectGetMinX(safe)) + 20;
+    CGFloat width = MAX(0, MIN(CGRectGetWidth(header.bounds), CGRectGetMaxX(safe)) - inset - 20);
+    self.heading.frame = CGRectMake(inset, 10, width, 36);
+    CGSize grid = [self.cityView sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)];
+    self.cityView.frame = CGRectMake(inset, 56, width, grid.height);
+    CGSize text = [self.notice sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)];
+    self.notice.frame = CGRectMake(inset, CGRectGetMaxY(self.cityView.frame) + 24, width, ceil(text.height));
+    CGFloat height = CGRectGetMaxY(self.notice.frame) + 24;
+    if (CGRectGetHeight(header.frame) != height) {
+        header.frame = CGRectMake(0, 0, CGRectGetWidth(header.bounds), height);
+        self.tableView.tableHeaderView = header;
+    }
 }
 
 - (void)updateSearchResultsForSearchController:(UISearchController *)controller {
