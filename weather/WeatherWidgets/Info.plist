@@ -25,6 +25,8 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
+	<key>QWeatherHost</key>
+	<string>$(QWEATHER_HOST)</string>
 	<key>WeatherGroup</key>
 	<string>$(WEATHER_GROUP)</string>
 </dict>

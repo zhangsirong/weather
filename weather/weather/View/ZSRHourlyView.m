@@ -238,9 +238,9 @@
     if (self.onDetail) {
         self.onDetail(@"逐时预报说明",
             @"横滑查看气温变化，点按任一时段可看详情。折线断开表示中间缺少预报。\n\n"
-             "以 13–14 时为例，温度点代表 14 时气温，降水概率是这整小时内降水量超过 0.1 毫米的可能性。\n\n"
+             "以 13–14 时为例，温度点代表 14 时气温，降水概率取自和风天气对应时段预报。\n\n"
              "天气图标和降水概率来自不同指标，因此雨天图标旁也可能显示 0%。缺少概率时显示「—」。\n\n"
-             "时间均为北京时间。「明」表示明天，23–24 时结束于次日零点。数据来自 Open-Meteo。");
+             "时间均为北京时间。「明」表示明天，23–24 时结束于次日零点。数据来自和风天气。");
     }
 }
 
@@ -255,7 +255,7 @@ static NSString *measurement(NSNumber *number, NSString *unit) {
     long h = [WeatherData localTime:start format:@"H"].integerValue;
     NSString *title = [NSString stringWithFormat:@"逐时详情 · %@%ld–%ld时", day, h, h + 1];
     NSString *body = [NSString stringWithFormat:
-        @"%@  ·  降水概率 %@\n降水量 %@  ·  平均紫外线指数 %@\n\n"
+        @"%@  ·  降水概率 %@\n降水量 %@  ·  紫外线指数 %@\n\n"
          "%@ 气温 %@°C\n体感 %@  ·  风速 %@\n\n时间均为北京时间",
         hour.conditions, measurement(hour.rainProbability, @"%"),
         measurement(hour.precipitation, @" mm"), measurement(hour.uvIndex, @""),

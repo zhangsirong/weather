@@ -9,6 +9,8 @@ FOUNDATION_EXPORT NSNotificationName const ZSRPageViewDidUpdateNotification;
 @property (nonatomic, strong, readonly) NSDate *lastSuccess;
 @property (nonatomic, copy) void (^onDetail)(NSString *title, NSString *message);
 - (instancetype)initWithArea:(ZSRArea *)area;
+- (void)refresh;
+@property (nonatomic, readonly) NSArray<NSString *> *airAttributions;
 - (void)refreshIfNeeded;
 - (void)refreshOnActivation;
 - (NSDate *)nextRefreshAfter:(NSDate *)now;

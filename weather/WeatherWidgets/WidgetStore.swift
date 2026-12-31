@@ -11,16 +11,20 @@ struct WidgetCity: Codable, Equatable {
         !id.isEmpty && !name.isEmpty && (-90...90).contains(latitude) && (-180...180).contains(longitude)
     }
 
-    var forecastURL: URL {
+    var area: ZSRArea {
         let area = ZSRArea()
         area.latitude = latitude
         area.longitude = longitude
-        return area.forecastURL
+        area.areaid = id
+        area.namecn = name
+        return area
     }
 
     func parse(_ bytes: Data?) -> MyData? {
         guard let bytes, bytes.count <= 256 * 1024,
               let json = try? JSONSerialization.jsonObject(with: bytes) else { return nil }
+        if let document = json as? [String: Any], document["source"] != nil,
+           document["cityID"] as? String != id { return nil }
         return WeatherData.parse(json, city: name)
     }
 }
@@ -28,7 +32,9 @@ struct WidgetCity: Codable, Equatable {
 struct WidgetRecord: Codable, Equatable {
     let city: WidgetCity
     var forecast: Data?
-    var weather: MyData? { city.parse(forecast) }
+    // A v1 record retains the selected city but cannot supply a QWeather snapshot.
+    var schema: Int? = 2
+    var weather: MyData? { schema == 2 ? city.parse(forecast) : nil }
 
     func needsRefresh(at date: Date) -> Bool {
         guard let time = weather?.time else { return true }
@@ -91,7 +97,7 @@ struct WidgetStore {
             let same = old?.city == city
             let previous = same ? old?.weather : nil
             guard let new = city.parse(forecast), new.time <= now else {
-                return same ? old : WidgetRecord(city: city, forecast: nil)
+                return same && old?.schema == 2 ? old : WidgetRecord(city: city, forecast: nil)
             }
             if let previous, previous.time <= now {
                 if new.time < previous.time { return old }

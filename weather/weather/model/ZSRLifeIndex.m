@@ -87,7 +87,9 @@ static NSString *period(ZSRHourlyForecast *hour, NSDate *now) {
     NSNumber *peak = window.peakRain.rainProbability;
     if (data.hasPrecipitation) {
         value = [data.conditions containsString:@"雪"] ? @"注意防雪" : @"建议带伞";
-        text = [NSString stringWithFormat:@"当前%@，%@", data.conditions, value];
+        BOOL wetLabel = [data.conditions containsString:@"雨"] || [data.conditions containsString:@"雪"] ||
+                        [data.conditions containsString:@"冰雹"];
+        text = [NSString stringWithFormat:@"当前%@，%@", wetLabel ? data.conditions : @"有降水", value];
         detail = [text stringByAppendingString:@"。当前天气优先，逐时降水概率可能不同。"];
     } else if (window.wetHour) {
         ZSRHourlyForecast *wet = window.wetHour;
@@ -113,7 +115,7 @@ static NSString *period(ZSRHourlyForecast *hour, NSDate *now) {
                 day.rainProbability.doubleValue >= 30 ? @"可备伞" : @"参考全天";
         text = [NSString stringWithFormat:@"今日最高降水概率 %@%%，%@", day.rainProbability,
                 day.rainProbability.doubleValue >= 30 ? value : @"留意天气"];
-        detail = [NSString stringWithFormat:@"逐时概率不全，仅参考今天全天最高降水概率 %@%%，无法判断具体降水时间。", day.rainProbability];
+        detail = [NSString stringWithFormat:@"逐时概率不全，仅参考今天昼夜两段中较高的降水概率 %@%%，无法判断具体降水时间。", day.rainProbability];
     } else {
         text = @"逐时降水数据不足，请刷新";
         detail = @"缺少完整的逐时和全天降水概率，请刷新天气。";
@@ -143,7 +145,7 @@ static NSString *period(ZSRHourlyForecast *hour, NSDate *now) {
     long uv = lround(peak.doubleValue);
     NSString *level = uv < 3 ? @"低" : uv < 6 ? @"中等" : uv < 8 ? @"高" : uv < 11 ? @"很高" : @"极高";
     NSString *detail = [NSString stringWithFormat:@"%@紫外线指数最高约 %ld，强度%@。",
-                        window.uvComplete ? @"未来 3 小时覆盖的各时段中，小时平均" : @"逐时数据不全。今天全天", uv, level];
+                        window.uvComplete ? @"未来 3 小时覆盖的各时段中，逐时" : @"逐时数据不全。今天全天", uv, level];
     return [self index:@"紫外线" symbol:@"sun.max.fill" value:window.uvComplete ? level : [@"全天" stringByAppendingString:level] detail:detail];
 }
 
@@ -177,7 +179,7 @@ static NSString *period(ZSRHourlyForecast *hour, NSDate *now) {
                 w.peakWind ? [NSString stringWithFormat:@" %@ km/h", w.peakWind] : @"未知", value];
         } else if (day.rainProbability && day.maxWind) {
             value = day.rainProbability.doubleValue >= 60 || day.maxWind.doubleValue >= 30 ? @"室内晾晒" : @"留意收衣";
-            detail = [NSString stringWithFormat:@"逐时数据不全，仅参考全天最高降水概率 %@%%、最大风速 %@ km/h。", day.rainProbability, day.maxWind];
+            detail = [NSString stringWithFormat:@"逐时数据不全，仅参考昼夜预报中较高的降水概率 %@%% 和风速 %@ km/h。", day.rainProbability, day.maxWind];
         } else {
             detail = @"缺少日照时段的降水概率或风速，请刷新天气。";
         }

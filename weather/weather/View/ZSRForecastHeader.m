@@ -141,13 +141,13 @@ static void style(UIView *card) {
     _airCard.accessibilityTraits = UIAccessibilityTraitButton;
     _airCard.accessibilityIdentifier = @"airQuality";
     [_airCard addTarget:self action:@selector(openAir) forControlEvents:UIControlEventTouchUpInside];
-    _airTitle = label(_airCard, @"空气质量 · 美标 AQI", 15, UIFontWeightSemibold);
+    _airTitle = label(_airCard, @"空气质量 · AQI", 15, UIFontWeightSemibold);
     _airValue = label(_airCard, nil, 30, UIFontWeightSemibold);
     _airCategory = label(_airCard, nil, 14, UIFontWeightMedium);
     _airCategory.numberOfLines = 2;
     _airPM = label(_airCard, nil, 13, UIFontWeightMedium);
     _airStatus = label(_airCard, nil, 12, UIFontWeightMedium);
-    _airSource = label(_airCard, @"CAMS · Open-Meteo", 11, UIFontWeightRegular);
+    _airSource = label(_airCard, @"和风天气", 11, UIFontWeightRegular);
 }
 
 - (void)setupSolar {
@@ -272,7 +272,8 @@ static NSString *particle(NSNumber *pm) {
     BOOL expired = [air isStaleAt:now];
     self.canRetryAir = !loading && (message || !air || expired);
     self.airCard.enabled = !loading;
-    self.airTitle.text = self.canRetryAir || loading ? @"空气质量 · 美标 AQI" : @"空气质量 · 美标 AQI  ›";
+    self.airTitle.text = [NSString stringWithFormat:@"空气质量 · %@%@", air.standard ?: @"AQI",
+                          self.canRetryAir || loading ? @"" : @"  ›"];
     self.airValue.text = air ? @(air.index).stringValue : @"—";
     UIColor *color = [UIColor colorWithRed:0.50 green:0.96 blue:0.77 alpha:1];
     if (air.index > 50) color = [UIColor colorWithRed:1 green:0.86 blue:0.49 alpha:1];
@@ -282,7 +283,7 @@ static NSString *particle(NSNumber *pm) {
     self.airCategory.text = air ? air.category : (loading ? @"正在更新" : @"暂无");
     self.airPM.text = air ? [NSString stringWithFormat:@"PM2.5  %@ μg/m³",particle(air.pm25)] : message;
     NSString *stamp = air ? [WeatherData localTime:air.time format:expired ? @"M/d HH:mm" : @"HH:mm"] : @"";
-    NSString *state = expired ? @"过期" : (cached ? @"缓存" : @"模型估算");
+    NSString *state = expired ? @"过期" : (cached ? @"缓存" : @"获取");
     NSString *status = air ? [NSString stringWithFormat:@"%@ %@",state,stamp] : @"";
     if (self.canRetryAir) status = air ? [status stringByAppendingString:@" · 重试"] : @"点按重试";
     if (loading) status = !air ? @"获取空气数据…" :
@@ -297,9 +298,10 @@ static NSString *particle(NSNumber *pm) {
     if (self.canRetryAir) {
         if (self.onAirRetry) self.onAirRetry();
     } else if (self.air && self.onDetail) {
-        NSString *info = [NSString stringWithFormat:@"PM2.5  %@ μg/m³\nPM10  %@ μg/m³\n%@\n\nOpen-Meteo 提供 CAMS 模型估算，美标 AQI 与国内监测站公布的指数口径不同。",
-                          particle(self.air.pm25),particle(self.air.pm10),self.airStatus.text];
-        self.onDetail([NSString stringWithFormat:@"美标 AQI %ld · %@",(long)self.air.index,self.air.category], info);
+        NSString *info = [NSString stringWithFormat:@"PM2.5  %@ μg/m³\nPM10  %@ μg/m³\n%@\n\n和风天气 · %@，时间为本机获取时间。空气质量仅供参考。\n%@",
+                          particle(self.air.pm25),particle(self.air.pm10),self.airStatus.text, self.air.standard,
+                          [self.air.attributions componentsJoinedByString:@"\n"]];
+        self.onDetail([NSString stringWithFormat:@"%@ %ld · %@",self.air.standard,(long)self.air.index,self.air.category], info);
     }
 }
 

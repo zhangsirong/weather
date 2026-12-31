@@ -6,6 +6,7 @@
 #import "ZSRPageView.h"
 #import "MyData.h"
 #import "ZSRHttpTool.h"
+#import "ZSRQWeather.h"
 #import "WeatherData.h"
 #import "weather-Swift.h"
 
@@ -19,6 +20,7 @@ static NSString *const selectedCity = @"weather.selectedID";
 @property (nonatomic, strong) UIButton *editButton, *sources;
 @property (nonatomic, strong) CAGradientLayer *shade;
 @property (nonatomic, strong) NSTimer *refreshTimer, *daylightTimer;
+@property (nonatomic) BOOL offeredSetup;
 @end
 
 @implementation ZSRMainViewController
@@ -62,7 +64,10 @@ static NSString *const selectedCity = @"weather.selectedID";
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     if (!self.pageViews.count) [self addCityAnimated:NO];
-    else [self clockChanged:nil];
+    else if (!self.offeredSetup && !ZSRQWeather.configured && !self.presentedViewController) {
+        self.offeredSetup = YES;
+        [self setupProvider:nil];
+    } else [self clockChanged:nil];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
@@ -170,27 +175,79 @@ static NSString *const selectedCity = @"weather.selectedID";
     self.sources = [UIButton buttonWithType:UIButtonTypeSystem];
     self.sources.tintColor = UIColor.whiteColor;
     self.sources.titleLabel.font = [UIFont systemFontOfSize:12];
-    [self.sources setTitle:@"数据 · Open-Meteo" forState:UIControlStateNormal];
+    [self.sources setTitle:@"数据 · 和风天气" forState:UIControlStateNormal];
     [self.sources addTarget:self action:@selector(showSources) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.sources];
 }
 
+- (void)setupProvider:(NSString *)error {
+    ZSRQWeather *existing = ZSRQWeather.configured;
+    NSString *host = existing.host ?: [NSBundle.mainBundle objectForInfoDictionaryKey:@"QWeatherHost"];
+#if DEBUG && TARGET_OS_SIMULATOR
+    if ([NSProcessInfo.processInfo.environment[@"PIG_FIXTURE"] isEqual:@"setup"]) host = @"fixture.qweatherapi.com";
+#endif
+    NSString *intro = @"内测使用和风天气。请填写控制台的 API KEY，凭据仅保存在本机钥匙串，供小猪天气和小组件使用。\n\n查询发送所选城市的参考坐标。可稍后从「数据」设置。";
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"设置和风天气"
+        message:error ?: intro preferredStyle:UIAlertControllerStyleAlert];
+    [sheet addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = @"API Host";
+        field.text = host;
+        field.keyboardType = UIKeyboardTypeURL;
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    }];
+    [sheet addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = @"API KEY";
+        field.secureTextEntry = YES;
+        field.autocorrectionType = UITextAutocorrectionTypeNo;
+        field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    }];
+    __weak UIAlertController *weakSheet = sheet;
+    [sheet addAction:[UIAlertAction actionWithTitle:@"保存并更新" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSArray<UITextField *> *fields = weakSheet.textFields;
+        ZSRQWeather *client = [ZSRQWeather providerWithHost:fields.firstObject.text key:fields.lastObject.text];
+        fields.lastObject.text = @"";
+        if (!client || !client.save) {
+            [self setupProvider:client ? @"无法写入本机钥匙串，请解锁后重试。" : @"请检查和风 API Host 和 API KEY 格式。"];
+            return;
+        }
+        for (ZSRPageView *page in self.pageViews) [page cancel];
+        [self.pageViews[self.pageControl.currentPage] refresh];
+    }]];
+    if (existing) {
+        [sheet addAction:[UIAlertAction actionWithTitle:@"移除本机凭据" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+            if (![ZSRQWeather forget]) { [self setupProvider:@"移除失败，请稍后重试。"]; return; }
+            for (ZSRPageView *page in self.pageViews) [page cancel];
+            [self.visiblePage refresh];
+        }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:@"稍后" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:sheet animated:YES completion:^{
+        if (host.length) [sheet.textFields.lastObject becomeFirstResponder];
+    }];
+}
+
 - (void)showSources {
+    NSMutableOrderedSet *items = [NSMutableOrderedSet orderedSetWithArray:self.visiblePage.mydata.attributions ?: @[]];
+    [items addObjectsFromArray:self.visiblePage.airAttributions ?: @[]];
+    NSString *notice = @"和风天气提供天气和空气质量，时间为北京时间。日预报显示白天天气，降水概率、风速取昼夜两段较大值。生活建议由本机估算。城市坐标主要来自 GeoNames。\n\n定位仅用于本机推荐，收藏保存在本机。App 与小组件向和风发送城市参考坐标、应用标识和凭据，服务方也可收到 IP 地址。凭据存于本机钥匙串，可随时移除。";
+    if (items.count) notice = [notice stringByAppendingFormat:@"\n\n%@", [items.array componentsJoinedByString:@"\n"]];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"数据来源与隐私"
-        message:@"天气来自 Open-Meteo，已转译并取整。空气质量由 Open-Meteo 提供，采用 CAMS 数据（中国为全球模式，欧洲为 CAMS ENSEMBLE）。美标 AQI 为模型估算。生活指数由本机估算。城市坐标主要来自 GeoNames。\n\n收藏保存在设备上。定位仅用于本机推荐，天气和空气查询发送所选城市的参考坐标。Open-Meteo 可收到 IP 地址和请求网址，日志可能包含城市坐标，保留 90 天。"
-        preferredStyle:UIAlertControllerStyleAlert];
+        message:notice preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"设置和风天气" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [self setupProvider:nil];
+    }]];
     [alert addAction:[UIAlertAction actionWithTitle:@"如何添加小组件" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         UIAlertController *help = [UIAlertController alertControllerWithTitle:@"桌面和锁屏小组件"
-            message:@"长按主屏幕空白处，选择添加小组件，搜索「小猪天气」。\n\n在 iOS 16 及以上，长按锁屏并选择「自定」，轻点日期或时钟下方的区域添加。\n\n小组件跟随 App 当前城市。iOS 安排后台刷新，仅向 Open-Meteo 发送城市参考坐标查询天气，无需定位。时间均为北京时间。锁屏可能显示城市名，轻点组件可打开 App 更新天气。"
+            message:@"长按主屏幕空白处，选择添加小组件，搜索「小猪天气」。\n\n在 iOS 16 及以上，长按锁屏并选择「自定」，轻点日期或时钟下方的区域添加。\n\n小组件跟随 App 当前城市。iOS 安排后台刷新，向和风天气查询所选城市的预报，无需定位。时间均为北京时间。锁屏可能显示城市名，轻点组件可打开 App 更新天气。"
             preferredStyle:UIAlertControllerStyleAlert];
         [help addAction:[UIAlertAction actionWithTitle:@"关闭" style:UIAlertActionStyleCancel handler:nil]];
         [self presentViewController:help animated:YES completion:nil];
     }]];
-    NSArray *links = @[@[@"小猪天气隐私政策", @"https://my.feishu.cn/docx/FoeEdO2NvoF5KoxSI7scVzFDnZd"],
+    NSArray *links = @[@[@"和风天气隐私政策", @"https://www.qweather.com/terms/privacy"],
                        @[@"技术支持", @"https://my.feishu.cn/docx/Idaud1wSEoZL0NxtrrtctUvunxd"],
-                       @[@"Open-Meteo", @"https://open-meteo.com/"],
-                       @[@"CAMS · 空气质量来源", @"https://open-meteo.com/en/docs/air-quality-api#citation"],
-                       @[@"服务条款与隐私", @"https://open-meteo.com/en/terms"],
+                       @[@"和风天气 · 来源说明", @"https://developer.qweather.com/attribution.html"],
+                       @[@"和风天气控制台", @"https://console.qweather.com/project"],
                        @[@"GeoNames", @"https://www.geonames.org/"], @[@"CC BY 4.0", @"https://creativecommons.org/licenses/by/4.0/"]];
     for (NSArray *link in links) {
         [alert addAction:[UIAlertAction actionWithTitle:link.firstObject style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {

@@ -9,6 +9,7 @@ FOUNDATION_EXPORT NSTimeInterval const ZSRObservationLifetime;
 + (BOOL)units:(NSDictionary *)units match:(NSDictionary<NSString *, NSString *> *)expected;
 + (NSArray<ZSRHourlyForecast *> *)hoursForData:(MyData *)data now:(NSDate *)now NS_SWIFT_NAME(hours(_:now:));
 + (ForecastPart *)dayForData:(MyData *)data now:(NSDate *)now NS_SWIFT_NAME(day(_:now:));
++ (NSString *)symbolCondition:(NSString *)label NS_SWIFT_NAME(symbol(_:));
 + (NSString *)iconForCondition:(NSString *)condition;
 + (NSString *)localTime:(NSDate *)date format:(NSString *)format;
 + (BOOL)isSameDay:(NSDate *)date asDate:(NSDate *)reference;

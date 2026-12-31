@@ -1,4 +1,5 @@
 #import "WeatherData.h"
+#import "ZSRForecastDecoder.h"
 #import "MyData.h"
 #import "ForecastPart.h"
 
@@ -30,8 +31,11 @@ static NSString *direction(NSNumber *degrees) {
     return @[@"北风",@"东北风",@"东风",@"东南风",@"南风",@"西南风",@"西风",@"西北风"][lround(degrees.doubleValue / 45) % 8];
 }
 
-static NSString *condition(NSNumber *code) {
-    switch (code.integerValue) {
+// The app model accepts a localized condition or an older WMO symbol.
+static NSString *condition(id code) {
+    if ([code isKindOfClass:NSString.class]) return [code length] ? code : nil;
+    if (!inRange(number(code), 0, 99) || [code doubleValue] != [code integerValue]) return nil;
+    switch ([code integerValue]) {
         case 0: return @"晴";
         case 1: return @"少云";
         case 2: return @"多云";
@@ -53,7 +57,30 @@ static NSString *condition(NSNumber *code) {
     }
 }
 
+static NSString *seriesCondition(NSDictionary *series, NSUInteger index) {
+    NSArray *values = series[@"weather_code"];
+    return [values isKindOfClass:NSArray.class] && index < values.count ? condition(values[index]) : nil;
+}
+
+static BOOL precipitation(NSString *label) {
+    return [label containsString:@"雨"] || [label containsString:@"雪"] || [label containsString:@"冰雹"];
+}
+
++ (NSString *)symbolCondition:(NSString *)label {
+    if ([label containsString:@"雹"]) return @"雷暴伴冰雹";
+    if ([label containsString:@"雷"]) return @"雷雨";
+    if ([label containsString:@"雨夹雪"] || [label containsString:@"冻雨"]) return @"冻雨";
+    if ([label containsString:@"暴雪"]) return @"大雪";
+    if ([label containsString:@"暴雨"]) return @"大雨";
+    if ([label containsString:@"雾"] || [label containsString:@"霾"] || [label containsString:@"沙"] || [label containsString:@"尘"]) return @"雾";
+    if ([label containsString:@"云"] && ![label isEqual:@"少云"]) return @"多云";
+    if ([label containsString:@"雪"] && ![@[@"小雪",@"中雪",@"大雪",@"阵雪"] containsObject:label]) return @"阵雪";
+    if ([label containsString:@"雨"] && ![@[@"毛毛雨",@"小雨",@"中雨",@"大雨",@"阵雨"] containsObject:label]) return @"阵雨";
+    return label;
+}
+
 + (NSString *)iconForCondition:(NSString *)condition {
+    condition = [self symbolCondition:condition];
     return @{@"晴":@"sunny", @"少云":@"cloudy1", @"多云":@"cloudy3", @"阴":@"overcast", @"雾":@"fog",
              @"毛毛雨":@"light_rain", @"冻雨":@"sleet", @"小雨":@"light_rain", @"中雨":@"shower2",
              @"大雨":@"shower3", @"小雪":@"snow1", @"中雪":@"snow2", @"大雪":@"snow3",
@@ -86,8 +113,7 @@ static NSString *condition(NSNumber *code) {
     if (!data.hours.count || !now) return @[];
     NSDate *start = nil;
     if (![self.weatherCalendar rangeOfUnit:NSCalendarUnitHour startDate:&start interval:NULL forDate:now]) return @[];
-    // Open-Meteo timestamps precipitation at the end of each interval.
-    // At 13:53 the 14:00 sample covers 13–14, even for pre-update caches.
+    // Show the next 24 forecast points in the selected city’s time zone.
     NSMutableArray *window = [NSMutableArray arrayWithCapacity:24];
     for (ZSRHourlyForecast *hour in data.hours) {
         NSTimeInterval offset = [hour.time timeIntervalSinceDate:start];
@@ -161,14 +187,14 @@ static NSString *condition(NSNumber *code) {
     for (NSUInteger i = 0; i < times.count; i++) {
         NSNumber *time = number(times[i]);
         NSNumber *temperature = inRange(element(hourly, @"temperature_2m", i), -100, 100);
-        NSNumber *code = inRange(element(hourly, @"weather_code", i), 0, 99);
+        NSString *label = seriesCondition(hourly,i);
         if (!time || fmod(time.doubleValue, 3600) != 0 || byTime[time] ||
-            !temperature || !code || code.integerValue != code.doubleValue) continue;
+            !temperature || !label) continue;
         ZSRHourlyForecast *hour = [ZSRHourlyForecast new];
         hour.time = [NSDate dateWithTimeIntervalSince1970:time.doubleValue];
         hour.temperature = rounded(temperature);
-        hour.conditions = condition(code);
-        hour.hasPrecipitation = code.integerValue >= 51 && ![hour.conditions isEqual:@"未知"];
+        hour.conditions = label;
+        hour.hasPrecipitation = precipitation(label);
         if (windOK) hour.windSpeed = inRange(element(hourly, @"wind_speed_10m", i), 0, 500);
         if (rainOK) hour.precipitation = inRange(element(hourly, @"precipitation", i), 0, 500);
         if (feelsOK) hour.feelsLike = inRange(element(hourly, @"apparent_temperature", i), -150, 150);
@@ -198,12 +224,11 @@ static NSString *condition(NSNumber *code) {
     return YES;
 }
 
-static BOOL validWeatherCode(NSNumber *code) {
-    return inRange(code, 0, 99) && code.integerValue == code.doubleValue;
-}
-
 + (MyData *)parse:(id)json city:(NSString *)name {
     if (![json isKindOfClass:NSDictionary.class]) return nil;
+    BOOL qweather = [json[@"source"] isEqual:@"qweather.v1"];
+    NSNumber *received = qweather ? number(json[@"currentAt"]) : nil;
+    if (qweather) json = [ZSRForecastDecoder snapshot:json];
     NSDictionary *now = json[@"current"], *daily = json[@"daily"];
     if (![now isKindOfClass:NSDictionary.class] || ![daily isKindOfClass:NSDictionary.class]) return nil;
     if (![self units:json[@"current_units"] match:@{@"time":@"unixtime", @"temperature_2m":@"°C",
@@ -215,17 +240,16 @@ static BOOL validWeatherCode(NSNumber *code) {
     NSArray *dates = daily[@"time"];
     NSNumber *timestamp = inRange(number(now[@"time"]), 1, 253402300799.0);
     NSNumber *temperature = inRange(number(now[@"temperature_2m"]), -100, 100);
-    NSNumber *currentCode = number(now[@"weather_code"]);
+    NSString *label = condition(now[@"weather_code"]);
     if (![dates isKindOfClass:NSArray.class] || !dates.count || dates.count > 7 ||
-        !temperature || !validWeatherCode(currentCode) || !timestamp) return nil;
+        !temperature || !label || !timestamp) return nil;
 
     MyData *data = [MyData new];
     data.city = name;
     data.time = [NSDate dateWithTimeIntervalSince1970:timestamp.doubleValue];
-    data.conditions = condition(currentCode);
-    // The WMO precipitation groups start at drizzle. Hourly probabilities
-    // can come from a different model and be low even during a shower.
-    data.hasPrecipitation = currentCode.integerValue >= 51 && ![data.conditions isEqual:@"未知"];
+    data.attributions = qweather ? json[@"attributions"] : @[];
+    data.conditions = label;
+    data.hasPrecipitation = precipitation(label) || number(now[@"precipitation"]).doubleValue > 0;
     data.wendu = rounded(temperature);
     data.night = [number(now[@"is_day"]) isEqual:@0];
     data.currentFeelsLike = inRange(number(now[@"apparent_temperature"]), -150, 150);
@@ -241,16 +265,16 @@ static BOOL validWeatherCode(NSNumber *code) {
     NSMutableArray *forecast = [NSMutableArray array];
     NSDate *expectedDay = [self.weatherCalendar startOfDayForDate:data.time];
     for (NSUInteger i = 0; i < dates.count; i++) {
-        NSNumber *code = element(daily, @"weather_code", i);
+        NSString *dayLabel = seriesCondition(daily,i);
         NSNumber *low = inRange(element(daily, @"temperature_2m_min", i), -100, 100);
         NSNumber *high = inRange(element(daily, @"temperature_2m_max", i), -100, 100);
         NSNumber *time = number(dates[i]);
-        if (!validWeatherCode(code) || !low || !high || !time || low.doubleValue > high.doubleValue ||
+        if (!dayLabel || !low || !high || !time || low.doubleValue > high.doubleValue ||
             time.doubleValue != expectedDay.timeIntervalSince1970) return nil;
         ForecastPart *day = [ForecastPart new];
         day.day = expectedDay;
         expectedDay = [self nextMidnightAfter:expectedDay];
-        day.type = condition(code);
+        day.type = dayLabel;
         day.high = rounded(high);
         day.low = rounded(low);
         day.fengxiang = direction(element(daily, @"wind_direction_10m_dominant", i));
@@ -265,6 +289,12 @@ static BOOL validWeatherCode(NSNumber *code) {
             day.sunrise = day.sunset = nil;
         }
         [forecast addObject:day];
+    }
+    if (qweather && data.hours.count != [json[@"hourly"][@"time"] count]) return nil;
+    if (qweather && received) {
+        if (!inRange(received, 1, 253402300799.0)) return nil;
+        NSDate *requested = [NSDate dateWithTimeIntervalSince1970:received.doubleValue];
+        if ([self hoursForData:data now:requested].count != 24) return nil;
     }
     data.forecast = forecast;
     return data;

@@ -7,7 +7,7 @@
 @property (nonatomic, copy) NSString *conditions;
 @property (nonatomic, strong) NSNumber *rainProbability;
 @property (nonatomic, strong) NSNumber *precipitation; // mm during the preceding hour
-@property (nonatomic, strong) NSNumber *uvIndex;       // mean during the preceding hour
+@property (nonatomic, strong) NSNumber *uvIndex;       // hourly forecast
 @property (nonatomic, strong) NSNumber *windSpeed;     // km/h at the end of the hour
 @property (nonatomic, strong) NSNumber *feelsLike;
 @property (nonatomic) BOOL hasPrecipitation;
@@ -15,6 +15,7 @@
 @end
 
 @interface MyData : NSObject
+@property (nonatomic, copy) NSArray<NSString *> *attributions;
 @property (nonatomic, copy) NSString *city;
 @property (nonatomic, copy) NSString *wendu;
 @property (nonatomic, copy) NSString *conditions;

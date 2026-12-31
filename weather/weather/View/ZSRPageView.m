@@ -22,7 +22,7 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
 @property (nonatomic) BOOL usedAirActivationRetry, airRolloverPending;
 @property (nonatomic, strong) MyData *mydata;
 @property (nonatomic, strong) UIButton *status;
-@property (nonatomic, strong) NSURLSessionDataTask *request;
+@property (nonatomic, strong) NSProgress *request;
 @property (nonatomic, strong) NSDate *lastSuccess;
 @property (nonatomic, strong) NSDate *lastAttempt, *labelDate;
 @property (nonatomic) BOOL refreshAfterRollover, usedActivationRetry;
@@ -250,7 +250,7 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
     return [ZSRAirQuality requestArea:self.area completion:completion];
 }
 
-- (NSURLSessionDataTask *)requestWeatherWithCompletion:(void (^)(MyData *, NSString *))completion {
+- (NSProgress *)requestWeatherWithCompletion:(void (^)(MyData *, NSString *))completion {
     return [ZSRHttpTool requestArea:self.area completion:completion];
 }
 
@@ -268,7 +268,7 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
     __weak typeof(self) weakSelf = self;
     self.airRequest = [self requestAirWithCompletion:^(ZSRAirQuality *air, NSString *error) {
         typeof(self) self = weakSelf;
-        if (!self.airRequest || self.airAttempt != started) return;
+        if (self.airAttempt != started) return;
         self.airRequest = nil;
         [self endRefreshingIfIdle];
         if (air) self.air = air;
@@ -334,6 +334,10 @@ NSNotificationName const ZSRPageViewDidUpdateNotification = @"ZSRPageViewDidUpda
         self.usedActivationRetry = YES;
     }
     [self refreshWeather];
+}
+
+- (NSArray<NSString *> *)airAttributions {
+    return self.air.attributions;
 }
 
 - (void)refresh {

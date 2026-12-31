@@ -2,6 +2,8 @@
 #import "ZSRArea.h"
 #import "WeatherData.h"
 #import "ZSRHttpTool.h"
+#import "ZSRQWeather.h"
+#import "ZSRForecastDecoder.h"
 
 @implementation ZSRAirQuality
 
@@ -14,27 +16,51 @@ static NSNumber *nonnegativeNumber(id value) {
 
 + (instancetype)parse:(id)json {
     if (![json isKindOfClass:NSDictionary.class]) return nil;
-    NSDictionary *current = json[@"current"];
-    if (![current isKindOfClass:NSDictionary.class]) return nil;
-    NSDictionary *units = json[@"current_units"];
-    if (![WeatherData units:units match:@{@"time":@"unixtime", @"us_aqi":@"USAQI"}]) return nil;
-    NSNumber *timestamp = nonnegativeNumber(current[@"time"]);
-    NSNumber *index = nonnegativeNumber(current[@"us_aqi"]);
-    // Input is seconds since 1970, not milliseconds. The API specifies a 0–500 index.
-    if (!timestamp || timestamp.doubleValue <= 0 || timestamp.doubleValue >= 253402300800.0 ||
-        !index || index.doubleValue > 500) return nil;
-
+    NSDictionary *payload = json[@"air"];
+    NSNumber *timestamp = nonnegativeNumber(json[@"receivedAt"]);
+    if (![payload isKindOfClass:NSDictionary.class] || !timestamp || timestamp.doubleValue <= 0 ||
+        timestamp.doubleValue >= 253402300800.0 || ![payload[@"indexes"] isKindOfClass:NSArray.class]) return nil;
+    NSDictionary *chosen;
+    for (NSString *code in @[@"cn-mee",@"cn-mee-1h",@"us-epa"]) {
+        for (id item in payload[@"indexes"]) {
+            if ([item isKindOfClass:NSDictionary.class] && [item[@"code"] isEqual:code]) {
+                chosen = item;
+                break;
+            }
+        }
+        if (chosen) break;
+    }
+    NSNumber *index = nonnegativeNumber(chosen[@"aqi"]);
+    if (!index || index.doubleValue > 500) return nil;
     ZSRAirQuality *air = [self new];
+    air->_attributions = [ZSRForecastDecoder attributions:payload];
+    if (!air.attributions) return nil;
     air->_time = [NSDate dateWithTimeIntervalSince1970:timestamp.doubleValue];
     air->_index = lround(index.doubleValue);
-    if ([WeatherData units:units match:@{@"pm2_5":@"μg/m³"}]) air->_pm25 = nonnegativeNumber(current[@"pm2_5"]);
-    if ([WeatherData units:units match:@{@"pm10":@"μg/m³"}]) air->_pm10 = nonnegativeNumber(current[@"pm10"]);
+    air->_standard = [chosen[@"code"] isEqual:@"cn-mee"] ? @"国标 AQI" :
+                     [chosen[@"code"] isEqual:@"cn-mee-1h"] ? @"国标 AQI-1H" : @"美标 AQI";
+    if ([payload[@"pollutants"] isKindOfClass:NSArray.class]) {
+        for (id item in payload[@"pollutants"]) {
+            if (![item isKindOfClass:NSDictionary.class]) continue;
+            NSDictionary *c = item[@"concentration"];
+            if (![c isKindOfClass:NSDictionary.class] ||
+                ![@[@"μg/m³",@"μg/m3",@"µg/m³",@"µg/m3"] containsObject:c[@"unit"] ?: @""]) continue;
+            if ([item[@"code"] isEqual:@"pm2p5"]) air->_pm25 = nonnegativeNumber(c[@"value"]);
+            if ([item[@"code"] isEqual:@"pm10"]) air->_pm10 = nonnegativeNumber(c[@"value"]);
+        }
+    }
     return air;
 }
 
-// Open-Meteo supplies the combined US AQI. Do not derive it from the two PM fields.
-// https://www.airnow.gov/aqi/aqi-basics/
 - (NSString *)category {
+    if ([self.standard hasPrefix:@"国标"]) {
+        if (self.index <= 50) return @"优";
+        if (self.index <= 100) return @"良";
+        if (self.index <= 150) return @"轻度污染";
+        if (self.index <= 200) return @"中度污染";
+        if (self.index <= 300) return @"重度污染";
+        return @"严重污染";
+    }
     if (self.index <= 50) return @"优";
     if (self.index <= 100) return @"中等";
     if (self.index <= 150) return @"对敏感人群不健康";
@@ -49,7 +75,7 @@ static NSNumber *nonnegativeNumber(id value) {
 
 + (NSURL *)cacheURL:(ZSRArea *)area {
     NSURL *dir = [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
-    return [dir URLByAppendingPathComponent:[NSString stringWithFormat:@"air-%@.json", area.areaid]];
+    return [dir URLByAppendingPathComponent:[NSString stringWithFormat:@"qw1-air-%@.json", area.areaid]];
 }
 
 + (ZSRAirQuality *)cachedForArea:(ZSRArea *)area {
@@ -74,29 +100,35 @@ static NSNumber *nonnegativeNumber(id value) {
     return NSDate.date;
 }
 
++ (ZSRQWeather *)provider { return ZSRQWeather.configured; }
+
 + (NSURLSession *)session {
     return ZSRHttpTool.session;
 }
 
 + (NSURLSessionDataTask *)requestArea:(ZSRArea *)area completion:(void (^)(ZSRAirQuality *, NSString *))completion {
-    NSURLComponents *url = [NSURLComponents componentsWithString:@"https://air-quality-api.open-meteo.com/v1/air-quality"];
-    url.queryItems = @[
-        [NSURLQueryItem queryItemWithName:@"latitude" value:[NSString stringWithFormat:@"%.3f", area.latitude]],
-        [NSURLQueryItem queryItemWithName:@"longitude" value:[NSString stringWithFormat:@"%.3f", area.longitude]],
-        [NSURLQueryItem queryItemWithName:@"current" value:@"us_aqi,pm2_5,pm10"],
-        [NSURLQueryItem queryItemWithName:@"timezone" value:@"Asia/Shanghai"],
-        [NSURLQueryItem queryItemWithName:@"timeformat" value:@"unixtime"]
-    ];
-    NSURLRequest *request = [NSURLRequest requestWithURL:url.URL cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:15];
+    NSURLRequest *request = [self.provider request:@"air" area:area];
     NSString *city = area.areaid;
     [self.pending[city] cancel];
+    if (!request || ![ZSRQWeather reserve:1]) {
+        [self.pending removeObjectForKey:city];
+        dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, request ? @"已达设备请求上限" : @"请配置和风凭据"); });
+        return nil;
+    }
     __block __weak NSURLSessionDataTask *weakTask;
     NSURLSessionDataTask *task = [self.session dataTaskWithRequest:request
         completionHandler:^(NSData *bytes, NSURLResponse *response, NSError *error) {
         NSInteger status = [(NSHTTPURLResponse *)response statusCode];
         ZSRAirQuality *air = nil;
-        if (!error && status == 200 && bytes.length) {
-            air = [self parse:[NSJSONSerialization JSONObjectWithData:bytes options:0 error:nil]];
+        NSData *snapshot;
+        if (!error && status == 200 && bytes.length && bytes.length < 100000) {
+            id responseBody = [NSJSONSerialization JSONObjectWithData:bytes options:0 error:nil];
+            if ([responseBody isKindOfClass:NSDictionary.class]) {
+                // The current air response has no observation time. Persist the time of receipt only.
+                NSDictionary *entry = @{@"air":responseBody, @"receivedAt":@(self.now.timeIntervalSince1970)};
+                air = [self parse:entry];
+                if (air) snapshot = [NSJSONSerialization dataWithJSONObject:entry options:0 error:nil];
+            }
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             // A completed response can still be queued when the city is deleted.
@@ -115,7 +147,7 @@ static NSNumber *nonnegativeNumber(id value) {
                 completion(nil, @"空气数据未更新");
                 return;
             }
-            [bytes writeToURL:[self cacheURL:area] atomically:YES];
+            [snapshot writeToURL:[self cacheURL:area] atomically:YES];
             completion(air, nil);
         });
     }];

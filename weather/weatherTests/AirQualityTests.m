@@ -7,6 +7,7 @@
 #import "ZSRHourlyView.h"
 #import "ZSRPageView.h"
 #import "ZSRHttpTool.h"
+#import "ZSRQWeather.h"
 
 static NSDictionary *airPayload;
 static NSInteger airStatus;
@@ -36,6 +37,7 @@ static NSInteger airStatus;
 @end
 
 @implementation TestAir
++ (ZSRQWeather *)provider { return [ZSRQWeather providerWithHost:@"fixture.qweatherapi.com" key:@"test-air-fixture-only"]; }
 + (NSDate *)now {
     return [[NSISO8601DateFormatter new] dateFromString:@"2026-12-30T05:30:00Z"];
 }
@@ -57,8 +59,21 @@ static NSInteger airStatus;
 @implementation AirQualityTests
 
 - (NSDictionary *)payload:(id)index age:(NSInteger)age {
-    return @{@"current":@{@"time":@(TestAir.now.timeIntervalSince1970 - age),
-                            @"us_aqi":index, @"pm2_5":@12.7, @"pm10":NSNull.null}};
+    return @{@"receivedAt":@(TestAir.now.timeIntervalSince1970 - age),
+             @"air":@{@"indexes":@[@{@"code":@"us-epa",@"aqi":index}],
+                      @"pollutants":@[@{@"code":@"pm2p5",@"concentration":@{@"value":@12.7,@"unit":@"μg/m³"}}]}};
+}
+
+- (void)testChineseIndexPreferredOverUSAndUniversal {
+    for (NSNumber *value in @[@0,@50,@51,@101,@151,@201,@301,@500]) {
+        ZSRAirQuality *air = [ZSRAirQuality parse:@{@"receivedAt":@1798606800,
+            @"air":@{@"indexes":@[@{@"code":@"qaqi",@"aqi":@1},@{@"code":@"us-epa",@"aqi":@42},
+                                 @{@"code":@"cn-mee",@"aqi":value}]}}];
+        XCTAssertEqualObjects(air.standard, @"国标 AQI");
+        XCTAssertEqual(air.index, value.integerValue);
+        if (value.integerValue == 51) XCTAssertEqualObjects(air.category,@"良");
+        if (value.integerValue == 151) XCTAssertEqualObjects(air.category,@"中度污染");
+    }
 }
 
 - (void)testUSAQICategoriesAndMissingPM {
@@ -70,8 +85,10 @@ static NSInteger airStatus;
         XCTAssertEqualObjects(air.pm25, @12.7);
         XCTAssertNil(air.pm10);
     }
-    ZSRAirQuality *air = [ZSRAirQuality parse:@{@"current":@{@"time":@1798606800, @"us_aqi":@50.6,
-                                                              @"pm2_5":@(-1), @"pm10":@0}}];
+    ZSRAirQuality *air = [ZSRAirQuality parse:@{@"receivedAt":@1798606800,
+        @"air":@{@"indexes":@[@{@"code":@"us-epa",@"aqi":@50.6}],
+                 @"pollutants":@[@{@"code":@"pm2p5",@"concentration":@{@"value":@(-1),@"unit":@"μg/m³"}},
+                                @{@"code":@"pm10",@"concentration":@{@"value":@0,@"unit":@"μg/m3"}}]}}];
     XCTAssertEqual(air.index, 51);
     XCTAssertNil(air.pm25);
     XCTAssertEqualObjects(air.pm10, @0);
@@ -89,12 +106,12 @@ static NSInteger airStatus;
 
 - (void)testUnitsMustMatchTheDisplayedAirIndexAndParticles {
     NSMutableDictionary *json = [[self payload:@42 age:0] mutableCopy];
-    json[@"current_units"] = @{@"time":@"unixtime", @"us_aqi":@"USAQI", @"pm2_5":@"μg/m³"};
     XCTAssertEqualObjects([ZSRAirQuality parse:json].pm25, @12.7);
-    json[@"current_units"] = @{@"pm2_5":@"mg/m³"};
+    json[@"air"] = @{@"indexes":@[@{@"code":@"us-epa",@"aqi":@42}],
+                     @"pollutants":@[@{@"code":@"pm2p5",@"concentration":@{@"value":@12.7,@"unit":@"mg/m³"}}]};
     XCTAssertNil([ZSRAirQuality parse:json].pm25);
     XCTAssertEqual([ZSRAirQuality parse:json].index, 42);
-    json[@"current_units"] = @{@"us_aqi":@"European AQI"};
+    json[@"air"] = @{@"indexes":@[@{@"code":@"qaqi",@"aqi":@3}]};
     XCTAssertNil([ZSRAirQuality parse:json]);
 }
 
@@ -104,7 +121,7 @@ static NSInteger airStatus;
     XCTAssertTrue([air isStaleAt:[air.time dateByAddingTimeInterval:7200]]);
     XCTAssertTrue([air isStaleAt:[air.time dateByAddingTimeInterval:-1]]);
     NSDate *midnight = [[NSISO8601DateFormatter new] dateFromString:@"2026-12-30T16:00:00Z"];
-    ZSRAirQuality *last = [ZSRAirQuality parse:@{@"current":@{@"time":@(midnight.timeIntervalSince1970 - 3600),@"us_aqi":@30}}];
+    ZSRAirQuality *last = [ZSRAirQuality parse:@{@"receivedAt":@(midnight.timeIntervalSince1970 - 3600),@"air":@{@"indexes":@[@{@"code":@"cn-mee",@"aqi":@30}]}}];
     XCTAssertTrue([last isStaleAt:midnight]);
 }
 
@@ -115,7 +132,7 @@ static NSInteger airStatus;
 }
 
 - (void)fetch:(ZSRArea *)area status:(NSInteger)status data:(NSDictionary *)data expected:(NSNumber *)index {
-    airPayload = data;
+    airPayload = data[@"air"] ?: @{};
     airStatus = status;
     XCTestExpectation *done = [self expectationWithDescription:@"Air response"];
     NSURLSessionDataTask *task = [TestAir requestArea:area completion:^(ZSRAirQuality *air, NSString *error) {
@@ -132,13 +149,10 @@ static NSInteger airStatus;
     }];
     NSURL *url = task.originalRequest.URL;
     XCTAssertEqualObjects(url.scheme, @"https");
-    XCTAssertEqualObjects(url.host, @"air-quality-api.open-meteo.com");
-    XCTAssertEqualObjects(url.path, @"/v1/air-quality");
-    NSMutableDictionary *params = [NSMutableDictionary dictionary];
-    for (NSURLQueryItem *item in [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO].queryItems)
-        params[item.name] = item.value;
-    XCTAssertEqualObjects(params, (@{@"latitude":@"22.545", @"longitude":@"114.067", @"current":@"us_aqi,pm2_5,pm10",
-                                      @"timeformat":@"unixtime", @"timezone":@"Asia/Shanghai"}));
+    XCTAssertEqualObjects(url.host, @"fixture.qweatherapi.com");
+    XCTAssertTrue([url.path hasPrefix:@"/airquality/v1/current/22.5"]);
+    XCTAssertTrue([url.path hasSuffix:@"/114.07"]);
+    XCTAssertEqualObjects(url.query, @"lang=zh");
     [self waitForExpectationsWithTimeout:3 handler:nil];
 }
 
@@ -151,9 +165,8 @@ static NSInteger airStatus;
     [self fetch:area status:0 data:@{} expected:nil];
     [self fetch:area status:429 data:[self payload:@20 age:1800] expected:nil];
     [self fetch:area status:200 data:[self payload:NSNull.null age:1800] expected:nil];
-    [self fetch:area status:200 data:[self payload:@20 age:5400] expected:nil];
-    [self fetch:area status:200 data:[self payload:@20 age:9000] expected:nil];
-    [self fetch:area status:200 data:[self payload:@20 age:-1800] expected:nil];
+    XCTAssertEqualObjects([TestAir cachedForArea:area].time, TestAir.now);
+    XCTAssertNil(([ZSRAirQuality parse:@{@"current":@{@"time":@1798606800,@"us_aqi":@20}}]));
     XCTAssertEqual([TestAir cachedForArea:area].index, 55);
     [self fetch:area status:200 data:[self payload:@60 age:1800] expected:@60];
     XCTAssertEqual([TestAir cachedForArea:area].index, 60);
@@ -275,9 +288,9 @@ static NSInteger airStatus;
     XCTAssertEqual(retries, 1);
     UILabel *temperature = (UILabel *)[self find:@"currentTemperature" in:header];
     XCTAssertEqualObjects(temperature.text, @"11°");
-    ZSRAirQuality *air = [ZSRAirQuality parse:@{@"current":@{@"us_aqi":@50,@"time":@1798606800}}];
+    ZSRAirQuality *air = [ZSRAirQuality parse:@{@"receivedAt":@1798606800,@"air":@{@"indexes":@[@{@"code":@"cn-mee",@"aqi":@50}]}}];
     [header showAir:air loading:NO error:nil cached:NO now:data.time];
-    XCTAssertTrue([card.accessibilityLabel containsString:@"模型估算 13:00"]);
+    XCTAssertTrue([card.accessibilityLabel containsString:@"获取 13:00"]);
     XCTAssertFalse([card.accessibilityLabel containsString:@"重试"]);
     XCTAssertEqualObjects(temperature.text, @"11°");
     [header showAir:air loading:NO error:@"网络不可用" cached:YES now:[data.time dateByAddingTimeInterval:7201]];
@@ -302,10 +315,10 @@ static NSInteger airStatus;
     self.replyAir = completion;
     return [self.session dataTaskWithURL:[NSURL URLWithString:@"https://air.invalid/"]];
 }
-- (NSURLSessionDataTask *)requestWeatherWithCompletion:(void (^)(MyData *, NSString *))completion {
+- (NSProgress *)requestWeatherWithCompletion:(void (^)(MyData *, NSString *))completion {
     self.weatherCount++;
     self.replyWeather = completion;
-    return [self.session dataTaskWithURL:[NSURL URLWithString:@"https://weather.invalid/"]];
+    return [NSProgress progressWithTotalUnitCount:1];
 }
 @end
 
@@ -342,7 +355,7 @@ static NSInteger airStatus;
 }
 
 - (ZSRAirQuality *)air {
-    return [ZSRAirQuality parse:@{@"current":@{@"time":@(NSDate.date.timeIntervalSince1970), @"us_aqi":@36}}];
+    return [ZSRAirQuality parse:@{@"receivedAt":@(NSDate.date.timeIntervalSince1970),@"air":@{@"indexes":@[@{@"code":@"cn-mee",@"aqi":@36}]}}];
 }
 
 - (UIView *)visible:(NSString *)identifier in:(UIView *)view {
@@ -392,7 +405,7 @@ static NSInteger airStatus;
     XCTAssertEqual(self.page.airCount, 2);
     XCTAssertEqual(self.page.weatherCount, 1);
     self.page.replyAir(self.air, nil);
-    XCTAssertTrue([card.accessibilityLabel containsString:@"模型估算"]);
+    XCTAssertTrue([card.accessibilityLabel containsString:@"获取"]);
     XCTAssertNotNil([self visible:@"weatherStatus" in:self.page]);
 }
 
@@ -412,7 +425,7 @@ static NSInteger airStatus;
     self.page.replyWeather([self weatherAt:NSDate.date], nil);
     [self.page layoutIfNeeded];
     XCTAssertNil([self visible:@"weatherStatus" in:self.page]);
-    XCTAssertTrue([[self visible:@"airQuality" in:self.page].accessibilityLabel containsString:@"模型估算"]);
+    XCTAssertTrue([[self visible:@"airQuality" in:self.page].accessibilityLabel containsString:@"获取"]);
 }
 
 - (void)testPullRefreshWaitsForBothAndPreservesAirAndExpiredWeather {

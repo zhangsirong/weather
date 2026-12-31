@@ -1,11 +1,13 @@
 # 验证范围
 
-[数据流程](flows.md)和[权限](permissions.md)对应以下用例。运行方式见 [README](../README.md#测试)。发布前先运行离线校验，再在专用模拟器跑 UI 测试。UI 测试依赖真实网络，会改变测试包的收藏，定位用例会重置该包的模拟定位授权。仓库没有自动发布任务。
+[数据流程](flows.md)和[权限](permissions.md)对应以下用例。运行方式见 [README](../README.md#测试)。发布前先运行离线校验，再在专用模拟器跑 UI 测试。UI 测试在独立模拟器使用 Debug 专用和风格式数据，会改变测试包的收藏，定位用例会重置该包的模拟定位授权。仓库没有自动发布任务。
 
 ## 已有自动测试
 
 | 场景 | 通过条件和失败分支 | 证据与类型 |
 | --- | --- | --- |
+| 内测首次配置 | 用独立的模拟器钥匙串账户保存测试凭据，重启读取，确认移除后再次出现设置入口 | testQWeatherSetupAndRemove，禁止填入真实密钥 |
+| 和风预报 | 三路响应合并、ISO 8601、单位、百分比、昼夜、来源声明、时段错位、拒绝异常主机、同城复用与换城隔离 | WeatherHourlyAndSunTests、ZSRFixtureProtocol |
 | 城市索引 | 编号、坐标一一对应，新增区有父级城市，深圳和广州各区齐全 | Tools/check-areas.py，离线校验，可指定 GeoNames 原始压缩包复核 |
 | 组件同步 | 无选城不请求、不展示示例，换城清除旧天气，拒绝同城与异城的延迟响应，坏文件可恢复 | WidgetTests，临时共享文件、固定时刻与请求桩 |
 | 组件时间线 | 缓存复用、失败重试、联网恢复、整点滚动、两小时与跨日失效、旧版缓存和不完整响应 | WidgetTests |
@@ -18,7 +20,7 @@
 | 可选定位 | 模拟器拒绝定位仍能手选，允许后先推荐，点按确认后有天气 | testOptionalLocationAllowsManualFallbackAndLocalSuggestion，联网端到端 |
 | 双屏布局 | 展开、半开、旋转和合上时保持第二座城市及分栏位置 | testWeatherOnDuoKeepsSelectedCityAcrossDisplays，仅 Duo 模拟器 |
 | 逐时与日照 | 整点窗口、午夜跨天、新旧缓存、可选字段异常、单位不符和零值。缺小时不挪用窗口之外的数据 | WeatherHourlyAndSunTests |
-| 空气质量 | AQI 档位、PM 缺值、缓存时效、同城删除、限频、离线和倒序响应 | AirQualityTests，含 URLProtocol 集成测试 |
+| 空气质量 | AQI 档位、PM 缺值、缓存时效、国标优先、同城删除、限频、离线和旧服务隔离 | AirQualityTests，含 URLProtocol 集成测试 |
 | 独立降级 | 无天气时展示空气、空气失败保留天气、两项全失败独立恢复、下拉等待两项完成、首次授权恢复及取消后回调 | WeatherPanelTests、PartialServiceTests |
 | 缓存保护 | 异常温度、单位、同城倒退、预报缩短、同时间修正和删除后延迟响应 | WeatherProtectionTests、AirQualityTests |
 | 出行与生活指数 | 跨午夜与首尾时段，实况降水优先、体感下降、风速、紫外线、临近日落、缺失与过期 | LifeIndexTests |

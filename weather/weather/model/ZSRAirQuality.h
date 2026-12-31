@@ -4,6 +4,8 @@
 @interface ZSRAirQuality : NSObject
 @property (nonatomic, readonly) NSDate *time;
 @property (nonatomic, readonly) NSInteger index;
+@property (nonatomic, readonly) NSString *standard;
+@property (nonatomic, readonly) NSArray<NSString *> *attributions;
 @property (nonatomic, readonly) NSString *category;
 @property (nonatomic, readonly) NSNumber *pm25;
 @property (nonatomic, readonly) NSNumber *pm10;

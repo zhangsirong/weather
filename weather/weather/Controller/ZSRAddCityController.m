@@ -46,7 +46,7 @@
     notice.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     notice.textColor = UIColor.secondaryLabelColor;
     notice.numberOfLines = 0;
-    notice.text = @"选城后向 Open-Meteo 查询该城市的天气和空气质量。定位仅在点按时用于本机匹配附近城市，无需开启定位也可手动选择。";
+    notice.text = @"选城后向和风天气 查询该城市的天气和空气质量。定位仅在点按时用于本机匹配附近城市，无需开启定位也可手动选择。";
     [header addSubview:notice];
     self.tableView.tableHeaderView = header;
 }

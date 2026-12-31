@@ -8,7 +8,7 @@ struct PigWeatherWidget: Widget {
             WidgetContent(entry: entry)
         }
         .configurationDisplayName("小猪天气")
-        .description("跟随 App 当前城市，轻点查看详细预报。北京时间 · Open-Meteo")
+        .description("跟随 App 当前城市，轻点查看详细预报。北京时间 · 和风天气")
         .supportedFamilies(families)
         .contentMarginsDisabled()
     }

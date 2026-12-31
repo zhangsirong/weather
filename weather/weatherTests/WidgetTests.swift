@@ -48,12 +48,10 @@ final class WidgetTests: XCTestCase {
     func testSelectionChangeClearsWeatherAndRejectsLateCompletion() async throws {
         let payload = try data(at: now)
         store.select(city, forecast: nil, now: now)
-        let result = await WeatherProvider(store: store).load(now: { self.now }) { url in
-            XCTAssertEqual(url.host, "api.open-meteo.com")
-            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            XCTAssertTrue(items.contains(URLQueryItem(name: "latitude", value: "22.543")))
-            XCTAssertTrue(items.contains(URLQueryItem(name: "longitude", value: "114.058")))
-            XCTAssertFalse(url.absoluteString.contains(self.city.id))
+        let result = await WeatherProvider(store: store).load(now: { self.now }) { record in
+            XCTAssertEqual(record.city, self.city)
+            XCTAssertEqual(record.city.area.latitude, 22.543, accuracy: 0.0001)
+            XCTAssertEqual(record.city.area.longitude, 114.058, accuracy: 0.0001)
             self.store.select(self.other, forecast: nil, now: self.now)
             return payload
         }
@@ -138,6 +136,17 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(plan.entries.last?.date.timeIntervalSince1970, Double(midnight + 86400))
         XCTAssertEqual(plan.entries.last?.state, .expired)
         XCTAssertEqual(plan.entries.last?.days.count, 0)
+    }
+
+    func testUpgradeKeepsCityAndRejectsProviderMismatch() throws {
+        let old = WidgetRecord(city: city, forecast: try data(at: now), schema: nil)
+        try PropertyListEncoder().encode(old).write(to: store.file)
+        XCTAssertEqual(store.read()?.city, city)
+        XCTAssertNil(store.read()?.weather)
+        XCTAssertTrue(store.read()?.needsRefresh(at: now) == true)
+        XCTAssertTrue(store.select(city, forecast: nil, now: now))
+        XCTAssertNil(store.read()?.forecast)
+        XCTAssertEqual(store.read()?.schema, 2)
     }
 
     func testLegacyCacheAndDamagedFile() throws {

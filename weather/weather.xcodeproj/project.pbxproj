@@ -23,10 +23,13 @@
 		A11200F00000000000000003 /* ZSRAirQuality.m in Sources */ = {isa = PBXBuildFile; fileRef = A11200F00000000000000001 /* ZSRAirQuality.m */; };
 		A11200F00000000000000103 /* ZSRLifeIndex.m in Sources */ = {isa = PBXBuildFile; fileRef = A11200F00000000000000101 /* ZSRLifeIndex.m */; };
 		E68EBB8E1D26820400C02E6E /* WeatherData.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB711D26820400C02E6E /* WeatherData.m */; };
+		C14100000000000000000003 /* ZSRQWeather.m in Sources */ = {isa = PBXBuildFile; fileRef = C14100000000000000000002 /* ZSRQWeather.m */; };
+		C14100000000000000000013 /* ZSRForecastDecoder.m in Sources */ = {isa = PBXBuildFile; fileRef = C14100000000000000000012 /* ZSRForecastDecoder.m */; };
 		E68EBB8F1D26820400C02E6E /* Yesterday.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB731D26820400C02E6E /* Yesterday.m */; };
 		E68EBB901D26820400C02E6E /* ZSRArea.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB751D26820400C02E6E /* ZSRArea.m */; };
 		E68EBB911D26820400C02E6E /* ZSRTadayModel.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB771D26820400C02E6E /* ZSRTadayModel.m */; };
 		E68EBB931D26820400C02E6E /* ZSRHttpTool.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB7C1D26820400C02E6E /* ZSRHttpTool.m */; };
+		C14100000000000000000022 /* ZSRFixtureProtocol.m in Sources */ = {isa = PBXBuildFile; fileRef = C14100000000000000000020 /* ZSRFixtureProtocol.m */; };
 		E68EBB941D26820400C02E6E /* ZSRTadayManage.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB7E1D26820400C02E6E /* ZSRTadayManage.m */; };
 		E68EBB951D26820400C02E6E /* ZSRCityView.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB811D26820400C02E6E /* ZSRCityView.m */; };
 		A11200F00000000000000203 /* ZSRForecastHeader.m in Sources */ = {isa = PBXBuildFile; fileRef = A11200F00000000000000201 /* ZSRForecastHeader.m */; };
@@ -74,6 +77,8 @@
 		C140000000000000000000D2 /* ForecastPart.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB6D1D26820400C02E6E /* ForecastPart.m */; };
 		C140000000000000000000D3 /* MyData.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB6F1D26820400C02E6E /* MyData.m */; };
 		C140000000000000000000D4 /* WeatherData.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB711D26820400C02E6E /* WeatherData.m */; };
+		C14100000000000000000004 /* ZSRQWeather.m in Sources */ = {isa = PBXBuildFile; fileRef = C14100000000000000000002 /* ZSRQWeather.m */; };
+		C14100000000000000000014 /* ZSRForecastDecoder.m in Sources */ = {isa = PBXBuildFile; fileRef = C14100000000000000000012 /* ZSRForecastDecoder.m */; };
 		C140000000000000000000D5 /* ZSRArea.m in Sources */ = {isa = PBXBuildFile; fileRef = E68EBB751D26820400C02E6E /* ZSRArea.m */; };
 		C140000000000000000000D6 /* ZSRLifeIndex.m in Sources */ = {isa = PBXBuildFile; fileRef = A11200F00000000000000101 /* ZSRLifeIndex.m */; };
 		C140000000000000000000D7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B01A9E000000000000000001 /* PrivacyInfo.xcprivacy */; };
@@ -129,6 +134,8 @@
 		A11200F00000000000000401 /* AirQualityTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AirQualityTests.m; sourceTree = "<group>"; };
 		A11200F00000000000000501 /* LifeIndexTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = LifeIndexTests.m; sourceTree = "<group>"; };
 		E607A9AB1D1BE27E005713DC /* weatherTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = weatherTests.m; sourceTree = "<group>"; };
+		C14100000000000000000020 /* ZSRFixtureProtocol.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ZSRFixtureProtocol.m; sourceTree = "<group>"; };
+		C14100000000000000000021 /* ZSRFixtureProtocol.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ZSRFixtureProtocol.h; sourceTree = "<group>"; };
 		E607A9AD1D1BE27E005713DC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		E607A9B21D1BE27E005713DC /* weatherUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = weatherUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E607A9B61D1BE27E005713DC /* weatherUITests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = weatherUITests.m; sourceTree = "<group>"; };
@@ -146,11 +153,15 @@
 		E68EBB6E1D26820400C02E6E /* MyData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MyData.h; sourceTree = "<group>"; };
 		E68EBB6F1D26820400C02E6E /* MyData.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MyData.m; sourceTree = "<group>"; };
 		E68EBB701D26820400C02E6E /* WeatherData.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WeatherData.h; sourceTree = "<group>"; };
+		C14100000000000000000001 /* ZSRQWeather.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ZSRQWeather.h; sourceTree = "<group>"; };
+		C14100000000000000000011 /* ZSRForecastDecoder.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ZSRForecastDecoder.h; sourceTree = "<group>"; };
 		A11200F00000000000000002 /* ZSRAirQuality.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ZSRAirQuality.h; sourceTree = "<group>"; };
 		A11200F00000000000000001 /* ZSRAirQuality.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ZSRAirQuality.m; sourceTree = "<group>"; };
 		A11200F00000000000000102 /* ZSRLifeIndex.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ZSRLifeIndex.h; sourceTree = "<group>"; };
 		A11200F00000000000000101 /* ZSRLifeIndex.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ZSRLifeIndex.m; sourceTree = "<group>"; };
 		E68EBB711D26820400C02E6E /* WeatherData.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = WeatherData.m; sourceTree = "<group>"; };
+		C14100000000000000000002 /* ZSRQWeather.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ZSRQWeather.m; sourceTree = "<group>"; };
+		C14100000000000000000012 /* ZSRForecastDecoder.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ZSRForecastDecoder.m; sourceTree = "<group>"; };
 		E68EBB721D26820400C02E6E /* Yesterday.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Yesterday.h; sourceTree = "<group>"; };
 		E68EBB731D26820400C02E6E /* Yesterday.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = Yesterday.m; sourceTree = "<group>"; };
 		E68EBB741D26820400C02E6E /* ZSRArea.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ZSRArea.h; sourceTree = "<group>"; };
@@ -312,6 +323,8 @@
 				A11200F00000000000000401 /* AirQualityTests.m */,
 				A11200F00000000000000501 /* LifeIndexTests.m */,
 				E607A9AB1D1BE27E005713DC /* weatherTests.m */,
+				C14100000000000000000020 /* ZSRFixtureProtocol.m */,
+				C14100000000000000000021 /* ZSRFixtureProtocol.h */,
 				C1400000000000000000006C /* WidgetTests.swift */,
 				E607A9AD1D1BE27E005713DC /* Info.plist */,
 			);
@@ -350,11 +363,15 @@
 				E68EBB6E1D26820400C02E6E /* MyData.h */,
 				E68EBB6F1D26820400C02E6E /* MyData.m */,
 				E68EBB701D26820400C02E6E /* WeatherData.h */,
+				C14100000000000000000001 /* ZSRQWeather.h */,
+				C14100000000000000000011 /* ZSRForecastDecoder.h */,
 				A11200F00000000000000002 /* ZSRAirQuality.h */,
 				A11200F00000000000000001 /* ZSRAirQuality.m */,
 				A11200F00000000000000102 /* ZSRLifeIndex.h */,
 				A11200F00000000000000101 /* ZSRLifeIndex.m */,
 				E68EBB711D26820400C02E6E /* WeatherData.m */,
+				C14100000000000000000002 /* ZSRQWeather.m */,
+				C14100000000000000000012 /* ZSRForecastDecoder.m */,
 				E68EBB721D26820400C02E6E /* Yesterday.h */,
 				E68EBB731D26820400C02E6E /* Yesterday.m */,
 				E68EBB741D26820400C02E6E /* ZSRArea.h */,
@@ -636,6 +653,8 @@
 				A11200F00000000000000003 /* ZSRAirQuality.m in Sources */,
 				A11200F00000000000000103 /* ZSRLifeIndex.m in Sources */,
 				E68EBB8E1D26820400C02E6E /* WeatherData.m in Sources */,
+				C14100000000000000000003 /* ZSRQWeather.m in Sources */,
+				C14100000000000000000013 /* ZSRForecastDecoder.m in Sources */,
 				E68EBB981D26820400C02E6E /* ZSRWeatherCell.m in Sources */,
 				E68EBB8B1D26820400C02E6E /* ZSRResultsController.m in Sources */,
 				A11200F00000000000000203 /* ZSRForecastHeader.m in Sources */,
@@ -653,6 +672,7 @@
 				E607A9931D1BE27E005713DC /* main.m in Sources */,
 				E68EBB8F1D26820400C02E6E /* Yesterday.m in Sources */,
 				E68EBB931D26820400C02E6E /* ZSRHttpTool.m in Sources */,
+				C14100000000000000000022 /* ZSRFixtureProtocol.m in Sources */,
 				E68EBB881D26820400C02E6E /* ZSRAddCityController.m in Sources */,
 				E68EBB8C1D26820400C02E6E /* ForecastPart.m in Sources */,
 				E68EBB971D26820400C02E6E /* ZSRCurrentWeatherView.m in Sources */,
@@ -692,6 +712,8 @@
 				C140000000000000000000D2 /* ForecastPart.m in Sources */,
 				C140000000000000000000D3 /* MyData.m in Sources */,
 				C140000000000000000000D4 /* WeatherData.m in Sources */,
+				C14100000000000000000004 /* ZSRQWeather.m in Sources */,
+				C14100000000000000000014 /* ZSRForecastDecoder.m in Sources */,
 				C140000000000000000000D5 /* ZSRArea.m in Sources */,
 				C140000000000000000000D6 /* ZSRLifeIndex.m in Sources */,
 			);
@@ -825,8 +847,8 @@
 				SWIFT_VERSION = 5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather.Repair;
 				APP_DISPLAY_NAME = "小猪天气·测试";
-				MARKETING_VERSION = 1.4.0;
-				CURRENT_PROJECT_VERSION = 1.4.0.01;
+				MARKETING_VERSION = 1.4.1;
+				CURRENT_PROJECT_VERSION = 1.4.1.01;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -847,8 +869,8 @@
 				SWIFT_VERSION = 5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather;
 				APP_DISPLAY_NAME = "小猪天气";
-				MARKETING_VERSION = 1.4.0;
-				CURRENT_PROJECT_VERSION = 1.4.0.01;
+				MARKETING_VERSION = 1.4.1;
+				CURRENT_PROJECT_VERSION = 1.4.1.01;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -919,12 +941,12 @@
 				SWIFT_OBJC_BRIDGING_HEADER = WeatherWidgets/WeatherBridge.h;
 				SWIFT_VERSION = 5.0;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1.4.0.01;
+				CURRENT_PROJECT_VERSION = 1.4.1.01;
 				DEVELOPMENT_TEAM = EC87CRQ8DS;
 				INFOPLIST_FILE = WeatherWidgets/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather.Repair.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -941,12 +963,12 @@
 				SWIFT_OBJC_BRIDGING_HEADER = WeatherWidgets/WeatherBridge.h;
 				SWIFT_VERSION = 5.0;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1.4.0.01;
+				CURRENT_PROJECT_VERSION = 1.4.1.01;
 				DEVELOPMENT_TEAM = EC87CRQ8DS;
 				INFOPLIST_FILE = WeatherWidgets/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.4.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

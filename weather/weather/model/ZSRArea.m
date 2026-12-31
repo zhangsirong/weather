@@ -167,21 +167,4 @@ static NSString *afterParent(NSString *term, NSString *parent, NSString *suffix,
     if ([self.districtcn isEqual:self.provcn] || [self.namecn isEqual:self.districtcn]) return self.provcn;
     return [NSString stringWithFormat:@"%@ · %@",self.provcn,self.districtcn];
 }
-
-- (NSURL *)forecastURL {
-    NSURLComponents *url = [NSURLComponents componentsWithString:@"https://api.open-meteo.com/v1/forecast"];
-    url.queryItems = @[
-        [NSURLQueryItem queryItemWithName:@"latitude" value:[NSString stringWithFormat:@"%.3f", self.latitude]],
-        [NSURLQueryItem queryItemWithName:@"longitude" value:[NSString stringWithFormat:@"%.3f", self.longitude]],
-        [NSURLQueryItem queryItemWithName:@"current" value:@"temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_direction_10m"],
-        [NSURLQueryItem queryItemWithName:@"hourly" value:@"temperature_2m,weather_code,is_day,precipitation_probability,precipitation,wind_speed_10m,apparent_temperature,uv_index"],
-        [NSURLQueryItem queryItemWithName:@"daily" value:@"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant,sunrise,sunset,uv_index_max"],
-        [NSURLQueryItem queryItemWithName:@"timezone" value:@"Asia/Shanghai"],
-        [NSURLQueryItem queryItemWithName:@"timeformat" value:@"unixtime"],
-        [NSURLQueryItem queryItemWithName:@"forecast_days" value:@"7"],
-        // Keep a second day in the cache so the 24-hour window can advance offline.
-        [NSURLQueryItem queryItemWithName:@"forecast_hours" value:@"48"]
-    ];
-    return url.URL;
-}
 @end

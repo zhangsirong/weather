@@ -28,12 +28,50 @@
     [(forward ? right : left) pressForDuration:0.06 thenDragToCoordinate:forward ? left : right];
 }
 
+#if TARGET_OS_SIMULATOR
+- (void)testQWeatherSetupAndRemove {
+    self.continueAfterFailure = NO;
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.zhang.myweather.Repair"];
+    app.launchEnvironment = @{@"PIG_FIXTURE":@"setup"};
+    app.launchArguments = @[@"-weather.areaIDs",@"(101010100)",@"-weather.selectedID",@"101010100"];
+    [app launch];
+    XCUIElement *settings = app.alerts[@"设置和风天气"];
+    if (![settings waitForExistenceWithTimeout:5]) {
+        [app.buttons[@"数据 · 和风天气"] tap];
+        [app.alerts.buttons[@"设置和风天气"] tap];
+    }
+    XCTAssertTrue([settings waitForExistenceWithTimeout:6]);
+    XCUIElement *field = settings.secureTextFields.firstMatch;
+    XCTAssertTrue([field waitForExistenceWithTimeout:5]);
+    [field tap];
+    [field typeText:@"simulatorfixtureonly"];
+    [settings.buttons[@"保存并更新"] tap];
+    XCTAssertTrue([self waitUntilGone:settings]);
+    XCUIElement *air = [app.buttons matchingPredicate:[NSPredicate predicateWithFormat:
+        @"identifier == 'airQuality' AND label CONTAINS '获取' AND label CONTAINS '国标'"]].firstMatch;
+    XCTAssertTrue([air waitForExistenceWithTimeout:12]);
+    [app terminate];
+    [app launch];
+    XCTAssertTrue([app.buttons[@"数据 · 和风天气"] waitForExistenceWithTimeout:8]);
+    XCTAssertFalse(settings.exists);
+    [app.buttons[@"数据 · 和风天气"] tap];
+    [app.alerts.buttons[@"设置和风天气"] tap];
+    XCTAssertTrue([settings.buttons[@"移除本机凭据"] waitForExistenceWithTimeout:6]);
+    [settings.buttons[@"移除本机凭据"] tap];
+    [app terminate];
+    [app launch];
+    XCTAssertTrue([settings waitForExistenceWithTimeout:8]);
+    [settings.buttons[@"稍后"] tap];
+}
+#endif
+
 - (void)testWidgetHelp {
     self.continueAfterFailure = NO;
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.zhang.myweather.Repair"];
+    app.launchEnvironment = @{@"PIG_FIXTURE":@"1"};
     app.launchArguments = @[@"-weather.areaIDs", @"(101280601)", @"-weather.selectedID", @"101280601"];
     [app launch];
-    XCUIElement *sources = app.buttons[@"数据 · Open-Meteo"];
+    XCUIElement *sources = app.buttons[@"数据 · 和风天气"];
     XCTAssertTrue([sources waitForExistenceWithTimeout:8]);
     [sources tap];
     [app.alerts.buttons[@"如何添加小组件"] tap];
@@ -49,6 +87,7 @@
 - (void)testHourlyAirDaylightAndLife {
     self.continueAfterFailure = NO;
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.zhang.myweather.Repair"];
+    app.launchEnvironment = @{@"PIG_FIXTURE":@"1"};
     app.launchArguments = @[@"-weather.areaIDs", @"(101280601,101010100)", @"-weather.selectedID", @"101280601"];
     [app launch];
     XCTAssertTrue([app.staticTexts[@"深圳"] waitForExistenceWithTimeout:25]);
@@ -56,9 +95,9 @@
     XCTAssertTrue([hours.staticTexts[@"hour.0"] waitForExistenceWithTimeout:25]);
     XCTAssertTrue([hours.staticTexts[@"hour.0"].label containsString:@"降水概率"]);
     XCUIElement *air = [app.buttons matchingPredicate:[NSPredicate predicateWithFormat:
-        @"identifier == 'airQuality' AND label CONTAINS '模型估算'"]].firstMatch;
+        @"identifier == 'airQuality' AND label CONTAINS '获取'"]].firstMatch;
     XCTAssertTrue([air waitForExistenceWithTimeout:25]);
-    XCTAssertTrue([air.label containsString:@"美标 AQI"]);
+    XCTAssertTrue([air.label containsString:@"国标 AQI"]);
     XCTAssertTrue([air.label containsString:@"PM2.5"]);
     for (NSString *key in @[@"sunrise",@"sunset"]) {
         XCTAssertTrue([app.staticTexts[key].label containsString:@":"]);
@@ -146,6 +185,7 @@
         device.hinge.angle = 0;
     }];
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.zhang.myweather.Repair"];
+    app.launchEnvironment = @{@"PIG_FIXTURE":@"1"};
     app.launchArguments = @[@"-weather.areaIDs", @"(101280601,101010100)", @"-weather.selectedID", @"101010100"];
     [app launch];
     XCUIElement *temp = app.staticTexts[@"currentTemperature"];
@@ -217,6 +257,7 @@
 - (void)testDistrictAndDuplicateNames {
     self.continueAfterFailure = NO;
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.zhang.myweather.Repair"];
+    app.launchEnvironment = @{@"PIG_FIXTURE":@"1"};
     app.launchArguments = @[@"-weather.areaIDs", @"()"];
     [app launch];
     XCTAssertTrue([app.buttons[@"深圳"] waitForExistenceWithTimeout:8]);
@@ -249,6 +290,7 @@
 - (void)testOptionalLocationAllowsManualFallbackAndLocalSuggestion {
     self.continueAfterFailure = NO;
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.zhang.myweather.Repair"];
+    app.launchEnvironment = @{@"PIG_FIXTURE":@"1"};
     XCUIApplication *system = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.springboard"];
     app.launchArguments = @[@"-weather.areaIDs", @"()"];
     XCUIDevice *device = XCUIDevice.sharedDevice;
@@ -289,10 +331,11 @@
 }
 #endif
 
-// Run against a clean simulator. This exercises the same live service as production.
+// A clean simulator uses the same request and parsing path with deterministic v1 responses.
 - (void)testFirstCityAndRelaunch {
     self.continueAfterFailure = NO;
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.zhang.myweather.Repair"];
+    app.launchEnvironment = @{@"PIG_FIXTURE":@"1"};
     app.launchArguments = @[@"-weather.areaIDs", @"()"];
     [app launch];
     app.launchArguments = @[];

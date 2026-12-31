@@ -39,7 +39,7 @@ struct WeatherFace: View {
     @ViewBuilder var body: some View {
         if #available(iOS 16.0, *), family == .accessoryInline {
             if entry.usable {
-                Label("\(entry.city) \(entry.temperature) \(entry.condition)\(entry.state == .cached ? " · 缓存" : "")",
+                Label("\(entry.city) \(entry.temperature) \(entry.condition)\(entry.state == .cached ? " · 缓存" : "") · 和风天气",
                       systemImage: entry.symbol).privacySensitive()
             } else {
                 Label(entry.message, systemImage: "cloud")
@@ -61,12 +61,13 @@ struct WeatherFace: View {
                 .font(.system(size: 15, weight: .semibold))
             if entry.usable {
                 Text(entry.temperature).font(.system(size: 19, weight: .semibold, design: .rounded))
-                Text(entry.state == .cached ? "缓存" : entry.city)
+                Text(entry.state == .cached ? "缓存 · 和风天气" : "和风天气")
                     .font(.system(size: 10, weight: .medium)).privacySensitive()
             } else {
                 Text(entry.state == .chooseCity ? "选城" : "更新").font(.caption.bold())
             }
         }
+        .accessibilityLabel(entry.usable ? "\(entry.city) \(entry.temperature) \(entry.message) · 和风天气" : entry.message)
         .frame(maxWidth: 49).lineLimit(1).minimumScaleFactor(0.55)
         .accessibilityElement(children: .combine)
     }
@@ -84,7 +85,7 @@ struct WeatherFace: View {
                     Text(entry.temperature).font(.system(size: 21, weight: .bold, design: .rounded))
                     Text(entry.condition).font(.system(size: 14, weight: .medium))
                 }
-                Text("今日  " + entry.range).opacity(0.9)
+                Text(entry.range + " · 和风天气").opacity(0.9)
             } else {
                 Text(entry.city.isEmpty ? "小猪天气" : entry.city).bold().privacySensitive()
                 Text(entry.message)
@@ -152,6 +153,15 @@ private struct HomeForecast: View {
             .frame(width: size * 1.3, height: size * 1.1)
     }
 
+    @ViewBuilder private var credit: some View {
+        if let item = entry.attributions.first, let url = URL(string: item), url.scheme == "https",
+           url.host == "developer.qweather.com", !small {
+            Link("和风天气 ↗", destination: url)
+        } else {
+            Text("和风天气")
+        }
+    }
+
     private func compact(_ short: Bool) -> some View {
         let longName = entry.city.count > (short ? 3 : 4)
         return VStack(alignment: .leading, spacing: 0) {
@@ -180,7 +190,7 @@ private struct HomeForecast: View {
             HStack(spacing: 4) {
                 if entry.state == .cached { Text("缓存").bold() }
                 Spacer(minLength: 0)
-                Text("Open-Meteo")
+                credit
             }.font(.system(size: 10)).opacity(0.8)
         }
     }
@@ -192,7 +202,7 @@ private struct HomeForecast: View {
                 Spacer(minLength: 2)
                 if entry.state == .cached { Text("缓存").font(.system(size: 11)) }
                 stamp
-                Text("· Open-Meteo").font(.system(size: 10)).opacity(0.8)
+                credit.font(.system(size: 10)).opacity(0.8)
             }
             Spacer(minLength: 2)
             HStack(spacing: 7) {

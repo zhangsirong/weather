@@ -26,6 +26,7 @@ struct WidgetEntry: TimelineEntry {
     var range = ""
     var advice = ""
     var night = false
+    var attributions: [String] = []
     var hours: [Hour] = []
     var days: [Day] = []
 
@@ -41,7 +42,7 @@ struct WidgetEntry: TimelineEntry {
     }
 
     static func icon(_ condition: String, night: Bool = false) -> String {
-        switch condition {
+        switch WeatherData.symbol(condition) ?? condition {
         case "晴": return night ? "moon.stars.fill" : "sun.max.fill"
         case "多云", "少云": return night ? "cloud.moon.fill" : "cloud.sun.fill"
         case "阴": return "cloud.fill"
@@ -69,6 +70,7 @@ struct WidgetEntry: TimelineEntry {
         entry.time = WeatherData.localTime(observed, format: "HH:mm")
         entry.temperature = weather.wendu + "°"
         entry.condition = weather.conditions
+        entry.attributions = weather.attributions ?? []
         entry.night = weather.night
         entry.symbol = icon(weather.conditions, night: weather.night)
         if let today = WeatherData.day(weather, now: date), let low = today.low, let high = today.high {
@@ -146,12 +148,12 @@ struct WeatherProvider: TimelineProvider {
     }
 
     func load(now: () -> Date = Date.init,
-              fetch: (URL) async throws -> Data = WeatherProvider.download) async -> WeatherSchedule {
+              fetch: (WidgetRecord) async throws -> Data = WeatherProvider.download) async -> WeatherSchedule {
         let before = store?.read()
         var failed = false
         if let store, let before, before.needsRefresh(at: now()) {
             do {
-                let bytes = try await fetch(before.city.forecastURL)
+                let bytes = try await fetch(before)
                 let changed = store.accept(bytes, for: before, now: now())
                 failed = !changed && bytes != before.forecast
             } catch {
@@ -162,16 +164,33 @@ struct WeatherProvider: TimelineProvider {
         return WeatherSchedule(latest, now: now(), offline: failed && latest == before)
     }
 
-    static func download(_ url: URL) async throws -> Data {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForResource = 12
-        config.timeoutIntervalForRequest = 10
-        config.httpShouldSetCookies = false
-        config.urlCache = nil
-        let session = URLSession(configuration: config)
-        defer { session.finishTasksAndInvalidate() }
-        let (bytes, response) = try await session.data(from: url)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        return bytes
+    static func download(_ record: WidgetRecord) async throws -> Data {
+        try await WidgetDownloads.shared.fetch(record)
+    }
+}
+
+// Different widget sizes often request a new timeline together.
+private actor WidgetDownloads {
+    static let shared = WidgetDownloads()
+    private var active: [String: Task<Data, Error>] = [:]
+
+    func fetch(_ record: WidgetRecord) async throws -> Data {
+        let id = record.city.id
+        if let task = active[id] { return try await task.value }
+        let task = Task<Data, Error> {
+            try await withCheckedThrowingContinuation { continuation in
+                _ = ZSRQWeather.download(record.city.area, previous: record.schema == 2 ? record.forecast : nil) {
+                    data, status, error in
+                    if let data, status == 200 {
+                        continuation.resume(returning: data)
+                    } else {
+                        continuation.resume(throwing: error ?? URLError(.badServerResponse))
+                    }
+                }
+            }
+        }
+        active[id] = task
+        defer { active[id] = nil }
+        return try await task.value
     }
 }

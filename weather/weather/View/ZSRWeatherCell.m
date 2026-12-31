@@ -156,7 +156,7 @@ static BOOL needsOwnLine(CGFloat width, CGFloat size) {
     self.conditionsLabel.text = day.rain ? [NSString stringWithFormat:@"%@ · 降水 %@", day.type, day.rain] : day.type;
     self.conditionsLabel.accessibilityLabel = day.rain ? [NSString stringWithFormat:@"%@，降水概率%@",day.type,day.rain] : day.type;
     self.windLabel.text = [NSString stringWithFormat:@"%@ %@ km/h", day.fengxiang, day.fengli];
-    self.windLabel.accessibilityLabel = day.maxWind ? [NSString stringWithFormat:@"%@，最大风速每小时%@公里",day.fengxiang,day.fengli] : @"暂无风速";
+    self.windLabel.accessibilityLabel = day.maxWind ? [NSString stringWithFormat:@"%@，昼夜预报中较高风速每小时%@公里",day.fengxiang,day.fengli] : @"暂无风速";
     NSString *icon = [WeatherData iconForCondition:day.type];
     self.iconView.image = icon ? [UIImage imageNamed:icon] : nil;
 

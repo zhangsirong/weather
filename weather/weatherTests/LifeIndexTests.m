@@ -116,6 +116,8 @@
     self.day.rainProbability = @0;
     [self addHourlyForecast];
     self.data.hasPrecipitation = YES;
+    self.data.conditions = @"阴";
+    XCTAssertTrue([self.outing.value containsString:@"当前有降水"]);
     self.data.conditions = @"毛毛雨";
     XCTAssertEqualObjects(self.values[1], @"建议带伞");
     XCTAssertEqualObjects(self.values[3], @"室内晾晒");
@@ -230,7 +232,7 @@
     XCTAssertEqualObjects(self.values[1], @"降水概率低");
     XCTAssertNotEqualObjects(self.values[3], @"适宜晾晒");
     self.data.hours[1].rainProbability = nil;
-    XCTAssertTrue([self.outing.detail containsString:@"全天"]);
+    XCTAssertTrue([self.outing.detail containsString:@"昼夜两段中较高"]);
     XCTAssertEqualObjects(self.values[1], @"参考全天");
     self.data.hours = [self.data.hours subarrayWithRange:NSMakeRange(1, 7)];
     self.data.hours[0].rainProbability = @0;
