@@ -2,7 +2,12 @@
 #import "ZSRArea.h"
 #import "WeatherData.h"
 #import "MyData.h"
-#import <Security/Security.h>
+#import "PigWeatherMaterial.h"
+#if __has_include("WeatherWidgets-Swift.h")
+#import "WeatherWidgets-Swift.h"
+#else
+#import "weather-Swift.h"
+#endif
 
 @interface ZSRQWeather ()
 @property (nonatomic, copy) NSString *key;
@@ -19,18 +24,6 @@ static NSString *fixtureMode(void) {
     return NSProcessInfo.processInfo.environment[@"PIG_FIXTURE"];
 }
 #endif
-
-static NSMutableDictionary *keychainQuery(void) {
-    if (!group().length) return nil;
-    NSString *account = @"internal";
-#if DEBUG && TARGET_OS_SIMULATOR
-    if ([fixtureMode() isEqual:@"setup"]) account = @"simulator-onboarding";
-#endif
-    return [@{(__bridge id)kSecClass:(__bridge id)kSecClassGenericPassword,
-              (__bridge id)kSecAttrAccessGroup:group(),
-              (__bridge id)kSecAttrService:@"PigWeather.QWeather.v1",
-              (__bridge id)kSecAttrAccount:account} mutableCopy];
-}
 
 + (instancetype)providerWithHost:(NSString *)host key:(NSString *)key {
     if (![host isKindOfClass:NSString.class] || ![key isKindOfClass:NSString.class]) return nil;
@@ -54,35 +47,19 @@ static NSMutableDictionary *keychainQuery(void) {
     if ([fixtureMode() isEqual:@"1"])
         return [self providerWithHost:@"fixture.qweatherapi.com" key:@"simulator-fixture-only"];
 #endif
-    NSMutableDictionary *query = keychainQuery();
-    if (!query) return nil;
-    query[(__bridge id)kSecReturnData] = @YES;
-    CFTypeRef result = NULL;
-    if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &result) != errSecSuccess) return nil;
-    NSData *data = CFBridgingRelease(result);
-    id item = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-    return [item isKindOfClass:NSDictionary.class] ? [self providerWithHost:item[@"host"] key:item[@"key"]] : nil;
-}
-
-- (BOOL)save {
-    NSMutableDictionary *query = keychainQuery();
-    if (!query) return NO;
-    NSData *value = [NSJSONSerialization dataWithJSONObject:@{@"host":self.host,@"key":self.key} options:0 error:nil];
-    NSDictionary *attributes = @{(__bridge id)kSecValueData:value,
-        (__bridge id)kSecAttrAccessible:(__bridge id)kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly};
-    OSStatus status = SecItemUpdate((__bridge CFDictionaryRef)query, (__bridge CFDictionaryRef)attributes);
-    if (status == errSecItemNotFound) {
-        [query addEntriesFromDictionary:attributes];
-        status = SecItemAdd((__bridge CFDictionaryRef)query, NULL);
-    }
-    return status == errSecSuccess;
-}
-
-+ (BOOL)forget {
-    NSDictionary *query = keychainQuery();
-    if (!query) return NO;
-    OSStatus result = SecItemDelete((__bridge CFDictionaryRef)query);
-    return result == errSecSuccess || result == errSecItemNotFound;
+    // Ignore legacy device credentials. Both fresh installs and upgrades use this build.
+    static ZSRQWeather *client;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSData *material = [NSData dataWithBytes:ZSRWeatherMaterial length:sizeof ZSRWeatherMaterial];
+        NSData *data = [ZSRWeatherVault openMaterial:material];
+        if (!data.length) return;
+        id item = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        if ([item isKindOfClass:NSDictionary.class]) {
+            client = [ZSRQWeather providerWithHost:item[@"host"] key:item[@"key"]];
+        }
+    });
+    return client;
 }
 
 + (NSURLSession *)session {
@@ -97,7 +74,7 @@ static NSMutableDictionary *keychainQuery(void) {
         config.HTTPShouldSetCookies = NO;
 #if DEBUG && TARGET_OS_SIMULATOR
         Class fixture = NSClassFromString(@"ZSRFixtureProtocol");
-        if (fixture && fixtureMode().length)
+        if (fixture && [fixtureMode() isEqual:@"1"])
             config.protocolClasses = @[fixture];
 #endif
         session = [NSURLSession sessionWithConfiguration:config delegate:[self new] delegateQueue:nil];

@@ -29,39 +29,27 @@
 }
 
 #if TARGET_OS_SIMULATOR
-- (void)testQWeatherSetupAndRemove {
+- (void)testQWeatherWithoutSetupAfterLaunchAndRelaunch {
     self.continueAfterFailure = NO;
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.zhang.myweather.Repair"];
-    app.launchEnvironment = @{@"PIG_FIXTURE":@"setup"};
+    app.launchEnvironment = @{@"PIG_FIXTURE":@"1"};
     app.launchArguments = @[@"-weather.areaIDs",@"(101010100)",@"-weather.selectedID",@"101010100"];
     [app launch];
     XCUIElement *settings = app.alerts[@"设置和风天气"];
-    if (![settings waitForExistenceWithTimeout:5]) {
-        [app.buttons[@"数据 · 和风天气"] tap];
-        [app.alerts.buttons[@"设置和风天气"] tap];
-    }
-    XCTAssertTrue([settings waitForExistenceWithTimeout:6]);
-    XCUIElement *field = settings.secureTextFields.firstMatch;
-    XCTAssertTrue([field waitForExistenceWithTimeout:5]);
-    [field tap];
-    [field typeText:@"simulatorfixtureonly"];
-    [settings.buttons[@"保存并更新"] tap];
-    XCTAssertTrue([self waitUntilGone:settings]);
     XCUIElement *air = [app.buttons matchingPredicate:[NSPredicate predicateWithFormat:
         @"identifier == 'airQuality' AND label CONTAINS '获取' AND label CONTAINS '国标'"]].firstMatch;
-    XCTAssertTrue([air waitForExistenceWithTimeout:12]);
+    XCTAssertTrue([air waitForExistenceWithTimeout:16]);
+    XCTAssertFalse(settings.exists);
     [app terminate];
     [app launch];
-    XCTAssertTrue([app.buttons[@"数据 · 和风天气"] waitForExistenceWithTimeout:8]);
+    XCTAssertTrue([app.staticTexts[@"currentTemperature"] waitForExistenceWithTimeout:12]);
     XCTAssertFalse(settings.exists);
     [app.buttons[@"数据 · 和风天气"] tap];
-    [app.alerts.buttons[@"设置和风天气"] tap];
-    XCTAssertTrue([settings.buttons[@"移除本机凭据"] waitForExistenceWithTimeout:6]);
-    [settings.buttons[@"移除本机凭据"] tap];
-    [app terminate];
-    [app launch];
-    XCTAssertTrue([settings waitForExistenceWithTimeout:8]);
-    [settings.buttons[@"稍后"] tap];
+    XCTAssertTrue([app.alerts[@"数据来源与隐私"] waitForExistenceWithTimeout:5]);
+    XCTAssertFalse(app.alerts.buttons[@"设置和风天气"].exists);
+    XCTAssertFalse(app.alerts.buttons[@"和风天气控制台"].exists);
+    XCTAssertFalse(app.secureTextFields.firstMatch.exists);
+    [self saveScreen:@"WeatherSources"];
 }
 #endif
 

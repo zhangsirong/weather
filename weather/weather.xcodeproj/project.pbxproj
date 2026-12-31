@@ -65,12 +65,14 @@
 		B01A9F000000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B01A9E000000000000000001 /* PrivacyInfo.xcprivacy */; };
 		B01A9F000000000000000000 /* Coordinates.json in Resources */ = {isa = PBXBuildFile; fileRef = B01A9E000000000000000000 /* Coordinates.json */; };
 		C140000000000000000000C8 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000064 /* WidgetStore.swift */; };
+		C14200000000000000000011 /* WeatherServiceVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14200000000000000000010 /* WeatherServiceVault.swift */; };
 		C140000000000000000000C9 /* WidgetSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000065 /* WidgetSync.swift */; };
 		C140000000000000000000CA /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000064 /* WidgetStore.swift */; };
 		C140000000000000000000CB /* WidgetForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000066 /* WidgetForecast.swift */; };
 		C140000000000000000000CC /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000067 /* WidgetViews.swift */; };
 		C140000000000000000000CD /* WidgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1400000000000000000006C /* WidgetTests.swift */; };
 		C140000000000000000000CE /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000064 /* WidgetStore.swift */; };
+		C14200000000000000000012 /* WeatherServiceVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14200000000000000000010 /* WeatherServiceVault.swift */; };
 		C140000000000000000000CF /* WidgetForecast.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000066 /* WidgetForecast.swift */; };
 		C140000000000000000000D0 /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000067 /* WidgetViews.swift */; };
 		C140000000000000000000D1 /* PigWeatherWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C14000000000000000000068 /* PigWeatherWidget.swift */; };
@@ -214,6 +216,7 @@
 		B01A9E000000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		B01A9E000000000000000000 /* Coordinates.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = Coordinates.json; sourceTree = "<group>"; };
 		C14000000000000000000064 /* WidgetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStore.swift; sourceTree = "<group>"; };
+		C14200000000000000000010 /* WeatherServiceVault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherServiceVault.swift; sourceTree = "<group>"; };
 		C14000000000000000000065 /* WidgetSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSync.swift; sourceTree = "<group>"; };
 		C14000000000000000000066 /* WidgetForecast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetForecast.swift; sourceTree = "<group>"; };
 		C14000000000000000000067 /* WidgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetViews.swift; sourceTree = "<group>"; };
@@ -447,6 +450,7 @@
 			isa = PBXGroup;
 			children = (
 				C14000000000000000000064 /* WidgetStore.swift */,
+				C14200000000000000000010 /* WeatherServiceVault.swift */,
 				C14000000000000000000065 /* WidgetSync.swift */,
 				C14000000000000000000066 /* WidgetForecast.swift */,
 				C14000000000000000000067 /* WidgetViews.swift */,
@@ -465,6 +469,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = E607A9BB1D1BE27E005713DC /* Build configuration list for PBXNativeTarget "weather" */;
 			buildPhases = (
+				C14200000000000000000001 /* Prepare weather service */,
 				E607A98A1D1BE27E005713DC /* Sources */,
 				E607A98B1D1BE27E005713DC /* Frameworks */,
 				E607A98C1D1BE27E005713DC /* Resources */,
@@ -520,6 +525,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = C14000000000000000000006 /* Build configuration list for PBXNativeTarget "WeatherWidgets" */;
 			buildPhases = (
+				C14200000000000000000002 /* Prepare weather service */,
 				C14000000000000000000008 /* Sources */,
 				C14000000000000000000009 /* Frameworks */,
 				C1400000000000000000000A /* Resources */,
@@ -644,6 +650,39 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		C14200000000000000000001 /* Prepare weather service */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ("$(SRCROOT)/../Tools/prepare-weather.sh",);
+			name = "Prepare weather service";
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/PigWeatherMaterial.h",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/PigWeatherService.bin",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "/bin/bash \"$SRCROOT/../Tools/prepare-weather.sh\"";
+		};
+		C14200000000000000000002 /* Prepare weather service */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ("$(SRCROOT)/../Tools/prepare-weather.sh",);
+			name = "Prepare weather service";
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/PigWeatherMaterial.h",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/PigWeatherService.bin",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "/bin/bash \"$SRCROOT/../Tools/prepare-weather.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		E607A98A1D1BE27E005713DC /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -662,6 +701,7 @@
 				E68EBB961D26820400C02E6E /* ZSRPageView.m in Sources */,
 				E607A9961D1BE27E005713DC /* AppDelegate.m in Sources */,
 				C140000000000000000000C8 /* WidgetStore.swift in Sources */,
+				C14200000000000000000011 /* WeatherServiceVault.swift in Sources */,
 				C140000000000000000000C9 /* WidgetSync.swift in Sources */,
 				E68EBB8A1D26820400C02E6E /* ZSRMainViewController.m in Sources */,
 				E68EBB8D1D26820400C02E6E /* MyData.m in Sources */,
@@ -706,6 +746,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C140000000000000000000CE /* WidgetStore.swift in Sources */,
+				C14200000000000000000012 /* WeatherServiceVault.swift in Sources */,
 				C140000000000000000000CF /* WidgetForecast.swift in Sources */,
 				C140000000000000000000D0 /* WidgetViews.swift in Sources */,
 				C140000000000000000000D1 /* PigWeatherWidget.swift in Sources */,
@@ -848,7 +889,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather.Repair;
 				APP_DISPLAY_NAME = "小猪天气·测试";
 				MARKETING_VERSION = 1.4.1;
-				CURRENT_PROJECT_VERSION = 1.4.1.01;
+				CURRENT_PROJECT_VERSION = 1.4.1.02;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -870,7 +911,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.zhang.myweather;
 				APP_DISPLAY_NAME = "小猪天气";
 				MARKETING_VERSION = 1.4.1;
-				CURRENT_PROJECT_VERSION = 1.4.1.01;
+				CURRENT_PROJECT_VERSION = 1.4.1.02;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -941,7 +982,7 @@
 				SWIFT_OBJC_BRIDGING_HEADER = WeatherWidgets/WeatherBridge.h;
 				SWIFT_VERSION = 5.0;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1.4.1.01;
+				CURRENT_PROJECT_VERSION = 1.4.1.02;
 				DEVELOPMENT_TEAM = EC87CRQ8DS;
 				INFOPLIST_FILE = WeatherWidgets/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
@@ -963,7 +1004,7 @@
 				SWIFT_OBJC_BRIDGING_HEADER = WeatherWidgets/WeatherBridge.h;
 				SWIFT_VERSION = 5.0;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1.4.1.01;
+				CURRENT_PROJECT_VERSION = 1.4.1.02;
 				DEVELOPMENT_TEAM = EC87CRQ8DS;
 				INFOPLIST_FILE = WeatherWidgets/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;

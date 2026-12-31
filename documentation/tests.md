@@ -6,7 +6,8 @@
 
 | 场景 | 通过条件和失败分支 | 证据与类型 |
 | --- | --- | --- |
-| 内测首次配置 | 用独立的模拟器钥匙串账户保存测试凭据，重启读取，确认移除后再次出现设置入口 | testQWeatherSetupAndRemove，禁止填入真实密钥 |
+| 免配置使用 | 首次查询、重启、数据来源页均无凭据入口。预报和空气数据可用 | testQWeatherWithoutSetupAfterLaunchAndRelaunch |
+| 打包配置 | 两个目标各自携带加密资源，拒绝错误密钥、版本、包名、损坏和空数据。离线环境可用测试响应 | WidgetTests 中的 testWeatherConfiguration 系列 |
 | 和风预报 | 三路响应合并、ISO 8601、单位、百分比、昼夜、来源声明、时段错位、拒绝异常主机、同城复用与换城隔离 | WeatherHourlyAndSunTests、ZSRFixtureProtocol |
 | 城市索引 | 编号、坐标一一对应，新增区有父级城市，深圳和广州各区齐全 | Tools/check-areas.py，离线校验，可指定 GeoNames 原始压缩包复核 |
 | 组件同步 | 无选城不请求、不展示示例，换城清除旧天气，拒绝同城与异城的延迟响应，坏文件可恢复 | WidgetTests，临时共享文件、固定时刻与请求桩 |

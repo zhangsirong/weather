@@ -2,13 +2,11 @@
 @class ZSRArea;
 
 NS_ASSUME_NONNULL_BEGIN
-/// One account on this device, shared by the app and its widget extension.
+/// Service configuration is provided by each signed target at build time.
 @interface ZSRQWeather : NSObject <NSURLSessionTaskDelegate>
 @property (nonatomic, readonly, copy) NSString *host;
 + (nullable instancetype)configured;
 + (nullable instancetype)providerWithHost:(NSString *)host key:(NSString *)key;
-- (BOOL)save;
-+ (BOOL)forget;
 + (NSURLSession *)session;
 - (nullable NSURLRequest *)request:(NSString *)product area:(ZSRArea *)area;
 + (BOOL)reserve:(NSUInteger)count;

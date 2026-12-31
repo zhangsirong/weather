@@ -62,3 +62,10 @@ iOSInjectionProject/
 .DS_Store
 *.xcarchive
 *.xcresult
+
+# Local weather build products
+PigWeatherMaterial.h
+PigWeatherService.bin
+WeatherBuild.app/
+*.xcarchive/
+*.xcconfig.local

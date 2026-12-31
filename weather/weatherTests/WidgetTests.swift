@@ -1,8 +1,46 @@
 import SwiftUI
 import WidgetKit
 import XCTest
+import CryptoKit
+@testable import weather
 
 final class WidgetTests: XCTestCase {
+    func testWeatherConfigurationUsesSignedTargets() throws {
+        let app = Bundle.main
+        let directory = try XCTUnwrap(app.builtInPlugInsURL)
+        let widget = try XCTUnwrap(Bundle(url: directory.appendingPathComponent("WeatherWidgets.appex")))
+        let appURL = try XCTUnwrap(app.url(forResource: "PigWeatherService", withExtension: "bin"))
+        let widgetURL = try XCTUnwrap(widget.url(forResource: "PigWeatherService", withExtension: "bin"))
+        let appData = try Data(contentsOf: appURL)
+        let widgetData = try Data(contentsOf: widgetURL)
+        if appData.isEmpty {
+            // A clean public checkout can run offline simulator tests.
+            XCTAssertTrue(widgetData.isEmpty)
+            XCTAssertNil(ZSRQWeather.configured())
+        } else {
+            XCTAssertTrue(ZSRQWeather.configured() != nil)
+            XCTAssertEqual(widgetData.count, appData.count)
+            XCTAssertTrue(widgetData != appData)
+        }
+        XCTAssertNil(WeatherServiceVault.openMaterial(Data(repeating: 0, count: 32)))
+    }
+
+    func testWeatherConfigurationRejectsWrongBindingAndCorruption() throws {
+        let key = SymmetricKey(size: .bits256)
+        let material = key.withUnsafeBytes { Data($0) }
+        let binding = Data("example.app|1.0|2".utf8)
+        let value = Data("sample".utf8)
+        let box = try AES.GCM.seal(value, using: key, authenticating: binding)
+        var data = try XCTUnwrap(box.combined)
+        XCTAssertEqual(WeatherServiceVault.decode(data, material: material, binding: binding), value)
+        for other in ["example.widget|1.0|2", "example.app|1.1|2", "example.app|1.0|3"] {
+            XCTAssertNil(WeatherServiceVault.decode(data, material: material, binding: Data(other.utf8)))
+        }
+        data[data.startIndex] ^= 1
+        XCTAssertNil(WeatherServiceVault.decode(data, material: material, binding: binding))
+        XCTAssertNil(WeatherServiceVault.decode(Data(), material: material, binding: binding))
+    }
+
     // 2026-12-30 in Asia/Shanghai, regardless of the device's timezone.
     private let midnight = 1_798_560_000
     private var now: Date { Date(timeIntervalSince1970: Double(midnight + 13 * 3600 + 900)) }

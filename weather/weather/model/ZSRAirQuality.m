@@ -112,7 +112,7 @@ static NSNumber *nonnegativeNumber(id value) {
     [self.pending[city] cancel];
     if (!request || ![ZSRQWeather reserve:1]) {
         [self.pending removeObjectForKey:city];
-        dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, request ? @"已达设备请求上限" : @"请配置和风凭据"); });
+        dispatch_async(dispatch_get_main_queue(), ^{ completion(nil, request ? @"已达设备请求上限" : @"空气质量服务暂不可用"); });
         return nil;
     }
     __block __weak NSURLSessionDataTask *weakTask;

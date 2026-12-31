@@ -58,7 +58,6 @@
             default: return @"暂时无法连接天气服务";
         }
     }
-    if (status == 401 || status == 403) return @"请在「数据」检查和风凭据";
     if (status == 422) return @"天气数据不完整，请重试";
     if (status == 429) return @"请求较多，请稍后刷新";
     if (status != 200) return @"天气服务暂时不可用";
